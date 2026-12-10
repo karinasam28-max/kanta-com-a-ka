@@ -141,6 +141,20 @@ td.num{text-align:right;white-space:nowrap}
 .crit div{text-align:center}.crit b{display:block;font-family:"Baloo 2";font-size:1.9em}
 .float{position:absolute;bottom:16vh;font-size:clamp(40px,4vw,80px);animation:up 3.2s ease-out forwards;pointer-events:none;z-index:30}
 @keyframes up{from{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1;transform:translateY(-8vh) scale(1.1)}to{transform:translateY(-70vh) scale(1);opacity:0}}
+.sticker{position:absolute;bottom:4vh;width:clamp(160px,22vw,380px);pointer-events:none;z-index:31;filter:drop-shadow(0 12px 30px rgba(0,0,0,.45));animation:stk 4.2s cubic-bezier(.2,.9,.3,1.2) forwards}
+.sticker b{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);white-space:nowrap;background:rgba(18,10,31,.85);padding:4px 14px;border-radius:999px;font-size:clamp(14px,1.3vw,22px)}
+.sticker img{width:100%;display:block}
+@keyframes stk{0%{transform:translateY(60vh) rotate(-12deg) scale(.4);opacity:0}18%{transform:translateY(0) rotate(6deg) scale(1.05);opacity:1}26%{transform:rotate(-4deg) scale(1)}34%{transform:rotate(3deg)}42%,80%{transform:rotate(0) scale(1);opacity:1}100%{transform:translateY(-8vh) scale(.9);opacity:0}}
+.turma{display:flex;justify-content:center;align-items:flex-end;gap:2%;margin:10px 0}
+.tvturma{justify-content:flex-start;max-width:720px}.tvturma img{max-width:170px}
+.turma img{width:23%;max-width:150px;animation:bob 2.6s ease-in-out infinite;filter:drop-shadow(0 6px 14px rgba(0,0,0,.35))}
+.turma img:nth-child(2){animation-delay:.3s}.turma img:nth-child(3){animation-delay:.6s}.turma img:nth-child(4){animation-delay:.9s}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-8px) rotate(2deg)}}
+.stks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stks button{border-radius:16px;border:1px solid var(--line);background:var(--card2);cursor:pointer;padding:6px 4px 4px;font-size:12px;font-weight:600;color:var(--mute)}
+.stks button img{width:100%;aspect-ratio:1;object-fit:contain;display:block}
+.stks button:active{transform:scale(.9)}
+@media (prefers-reduced-motion:reduce){.turma img{animation:none}.sticker{animation-duration:.01s;animation-iteration-count:1}}
 .conf{position:absolute;top:-20px;width:12px;height:20px;border-radius:3px;animation:fall linear forwards;z-index:29}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
 .tvhint{position:absolute;top:2vh;right:2vw;font-size:14px;z-index:40}
@@ -167,6 +181,10 @@ const CANAIS_PADRAO = ["@singkingkaraoke", "@AtomicKaraoke", "@karafun", "@sing2
 const CORES = [["roxo","#8B5CF6"],["rosa","#EC4899"],["laranja","#F97316"],["verde","#22C55E"],["azul","#3B82F6"],["vermelho","#EF4444"]];
 const GRADS = [["#7C3AED","#EC4899"],["#F97316","#EC4899"],["#22C55E","#0EA5E9"],["#3B82F6","#7C3AED"],["#EF4444","#F59E0B"],["#A855F7","#06B6D4"],["#DB2777","#7C3AED"],["#0EA5E9","#22C55E"]];
 const REACTS = ["🔥","👏","😂","🎤"];
+// figurinhas da turma da Ka: aparecem grandes na TV quando alguém manda durante a música
+const STICKERS = [{ k: "ka", nome: "Ka" }, { k: "papagaio", nome: "Papagaio" }, { k: "calopsita", nome: "Calopsita" }, { k: "cachorro", nome: "Cachorrinho" }];
+const stkSrc = k => "stickers/" + k + ".webp";
+const turmaHTML = (cls = "turma") => `<div class="${cls}" aria-hidden="true">${STICKERS.map(s => `<img src="${stkSrc(s.k)}" alt="" loading="lazy">`).join("")}</div>`;
 const PREP_MS = 5000, VOTE_MS = 30000, RESULT_MS = 9000;
 const $ = (s, r = document) => r.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -425,7 +443,7 @@ function renderGuest() {
 }
 function onboardingHTML() {
   const e = ev(), o = G.onb;
-  return `<div class="wrap"><div class="brand">${LOGO}<span>Kanta</span></div>
+  return `<div class="wrap"><div class="brand">${LOGO}<span>Kanta</span></div>${turmaHTML()}
   <div class="card sect" style="background:var(--grad);border:0;color:#fff"><p style="opacity:.9">Você foi convidado para</p><h1>${esc(e.nome)}</h1><p><b>${esc(fmtDate(e.data))}</b></p></div>
   <form id="onb" class="sect" novalidate>
     <label for="onome">Como você quer ser chamado?</label>
@@ -526,7 +544,8 @@ function guestPalco(me) {
     } else html += `<div class="card sect"><h3>Votação aberta</h3><p class="mute">Os jurados estão votando em ${esc(part(p.pid)?.nome || "alguém")}.</p></div>`;
   }
   if (st.fase === "result" && st.result) html += `<div class="card sect"><h3>${esc(part(p?.pid)?.nome || "")}: ${st.result.nota == null ? "sem votos" : st.result.nota.toFixed(1)}</h3></div>`;
-  if (["playing","voting","prep"].includes(st.fase)) html += `<div class="sect"><h3 style="margin-bottom:8px">Reações na TV</h3><div class="reacts">${REACTS.map(r => `<button data-act="react" data-k="${r}" aria-label="Reagir ${r}">${r}</button>`).join("")}</div></div>`;
+  if (["playing","voting","prep"].includes(st.fase)) html += `<div class="sect"><h3 style="margin-bottom:8px">Reações na TV</h3><div class="reacts">${REACTS.map(r => `<button data-act="react" data-k="${r}" aria-label="Reagir ${r}">${r}</button>`).join("")}</div>
+    <h3 style="margin:14px 0 8px">Mande a turma para a TV</h3><div class="stks">${STICKERS.map(s => `<button data-act="react" data-k="st:${s.k}" aria-label="Mandar ${esc(s.nome)} para a TV"><img src="${stkSrc(s.k)}" alt="">${esc(s.nome)}</button>`).join("")}</div></div>`;
   if (!["prep","playing","voting","result"].includes(st.fase)) html += `<div class="empty"><b>Palco livre</b>${me.papel === "cantor" ? "Escolha uma música e entre na fila." : "Quando alguém cantar, a votação aparece aqui."}</div>`;
   const rk = ranking();
   html += `<section class="sect"><h3 style="margin-bottom:8px">Ranking da festa</h3>${rankHTML(rk)}</section>
@@ -796,7 +815,7 @@ function tvBody(st) {
   }
   const url = inviteURL();
   return `<div class="tvidle"><div><div class="brand" style="font-size:1.2em">${LOGO}<span>Kanta com a Ka</span></div><h1 style="margin-top:2vh">${esc(e.nome)}</h1><p class="mute" style="font-size:1.2em">${esc(fmtDate(e.data))}</p>
-     <p style="font-size:1.5em;margin-top:3vh;font-weight:600">Escolha sua música pelo celular!</p>
+     <p style="font-size:1.5em;margin-top:3vh;font-weight:600">Escolha sua música pelo celular!</p>${turmaHTML("turma tvturma")}
      <div class="row" style="gap:3vw;margin-top:2vh;align-items:center"><div class="qrbox" id="qr" aria-label="QR code do convite">${url ? "" : `<p style="color:#120A1F;max-width:220px;font-size:16px">Cole o link do convite no painel do host para gerar o QR code</p>`}</div><div><p class="mute">Código da festa</p><div class="code">${esc(e.codigo)}</div><p class="mute small">${queueSorted().length} na fila</p></div></div></div>
      <div><h2 style="font-size:1.6em;margin-bottom:1.5vh">Ranking da festa</h2>${rankHTML(ranking(), true)}</div></div>`;
 }
@@ -828,8 +847,16 @@ function onReacts() {
   for (const r of D.reacts) {
     if (!r.t || r.t < TV.started || TV.seenR[r.id] >= r.t) continue;
     TV.seenR[r.id] = r.t;
-    if (!REACTS.includes(r.e)) continue;
     const fx = $("#tvfx"); if (!fx) continue;
+    const stk = String(r.e || "").startsWith("st:") && STICKERS.find(s => "st:" + s.k === r.e);
+    if (stk) {
+      if (fx.querySelectorAll(".sticker").length >= 3) continue;
+      const who = part(r.id)?.nome || "";
+      const d = document.createElement("div"); d.className = "sticker"; d.style.left = 4 + Math.random() * 68 + "vw";
+      d.innerHTML = `<img src="${stkSrc(stk.k)}" alt="${esc(stk.nome)}">${who ? `<b>${esc(who)}</b>` : ""}`;
+      fx.appendChild(d); setTimeout(() => d.remove(), 4400); continue;
+    }
+    if (!REACTS.includes(r.e)) continue;
     const d = document.createElement("span"); d.className = "float"; d.textContent = r.e; d.style.left = 8 + Math.random() * 84 + "vw"; fx.appendChild(d); setTimeout(() => d.remove(), 3300);
   }
 }
