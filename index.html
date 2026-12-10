@@ -663,10 +663,10 @@ function searchIndex(q, max = 40) {
   }
   return out.sort((a, b) => b[0] - a[0]).slice(0, max).map(x => x[1]);
 }
-function cleanTitle(t) {
+function cleanTitle(t, canal) {
   const k = /(karaok|playback|instrumental|sing ?along|vers[aã]o|version|com letra|with lyrics|lyrics)/i;
   let s = String(t).replace(/[\(\[\{][^\)\]\}]*[\)\]\}]/g, m => k.test(m) ? " " : m);
-  s = s.split(/\s[|•]\s/).filter(p => !k.test(p) || p.length > 40).join(" | ") || s;
+  s = s.split(/\s[|•]\s/).filter(p => (!k.test(p) || p.length > 40) && !(canal && normTxt(p) === normTxt(canal))).join(" | ") || s;
   s = s.replace(/(?<!\p{L})(karaok[eê]|playback|instrumental)(?!\p{L})/giu, " ").replace(/\s{2,}/g, " ").replace(/^[\s\-–|:]+|[\s\-–|:]+$/g, "").trim();
   return s || String(t);
 }
@@ -682,7 +682,7 @@ async function joinFromYT(id, titulo, canal) {
   if (meP()?.papel !== "cantor") return toast("Vire cantor (aba Palco) para entrar na fila.");
   let dur = 240;
   if (ytKey()) { try { const m = (await ytMeta([id]))[id]; if (m && !m.ok) return toast("Esse vídeo não pode tocar fora do YouTube. Escolha outro."); if (m?.dur) dur = m.dur; } catch (e) { console.warn(e); } }
-  joinQueue({ id: "yt-" + id, titulo: cleanTitle(titulo).slice(0, 80), artista: canal || "YouTube", youtubeId: id, duracao: dur });
+  joinQueue({ id: "yt-" + id, titulo: cleanTitle(titulo, canal).slice(0, 80), artista: canal || "YouTube", youtubeId: id, duracao: dur });
 }
 async function buildIndex(handles) {
   if (YX.busy) return; YX.busy = true; YX.err = "";
@@ -753,7 +753,7 @@ function ytSection() {
   if (!YX.rows.length) return "";
   const r = searchIndex(G.q);
   return `<div class="card sect"><h3>Vídeos de karaokê</h3><p class="small mute">${r.length ? `${r.length}${r.length === 40 ? "+" : ""} vídeos dos canais de karaokê` : "Nenhum vídeo dos canais de karaokê com esse nome."}</p>
-    <div class="list sect">${r.map(([id, t, canal]) => `<div class="song"><img src="https://i.ytimg.com/vi/${esc(id)}/mqdefault.jpg" alt="" loading="lazy" style="width:72px;height:40px;object-fit:cover;border-radius:8px"><div style="min-width:0"><div class="t1">${esc(cleanTitle(t))}</div><div class="t2">${esc(canal)}</div></div><button class="btn sm pri" data-act="ytjoin" data-id="${esc(id)}" data-k="${esc(t)}" data-c="${esc(canal)}">Cantar</button></div>`).join("")}</div></div>`;
+    <div class="list sect">${r.map(([id, t, canal]) => `<div class="song"><img src="https://i.ytimg.com/vi/${esc(id)}/mqdefault.jpg" alt="" loading="lazy" style="width:72px;height:40px;object-fit:cover;border-radius:8px"><div style="min-width:0"><div class="t1">${esc(cleanTitle(t, canal))}</div><div class="t2">${esc(canal)}</div></div><button class="btn sm pri" data-act="ytjoin" data-id="${esc(id)}" data-k="${esc(t)}" data-c="${esc(canal)}">Cantar</button></div>`).join("")}</div></div>`;
 }
 
 /* ================= TV ================= */
