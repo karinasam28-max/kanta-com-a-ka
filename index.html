@@ -162,6 +162,8 @@ td.num{text-align:right;white-space:nowrap}
 const FIREBASE = { apiKey: "AIzaSyCEiA1jC4TKfqbpdwtibrxpufzTy1CTEd0", authDomain: "kanta-com-a-ka.firebaseapp.com", projectId: "kanta-com-a-ka", appId: "1:158734315067:web:e43bdd9153a89b09ea761e" }; // config do app web do Firebase (não é segredo)
 const FESTA_ID = "festa-da-ka"; // troque para começar uma festa nova com dados zerados
 const INVITE_URL = ""; // opcional: link fixo do convite
+// canais de karaokê usados por padrão no índice de busca (o host pode editar a lista no painel)
+const CANAIS_PADRAO = ["@singkingkaraoke", "@AtomicKaraoke", "@karafun", "@sing2piano", "@StingrayKaraoke", "@muramatsukaraoke", "@singerkaraoke", "@MusisiKaraoke", "@partytymekaraokeenespanol7262", "@gmmkaraoke", "@ClubinhodoKaraok\u00ea", "@karaokeyukk", "@sing2guitar", "@ViguibaKaraoke", "@KaraokeVinyTeclas", "@Karaok\u00eaClub-jca", "@partytymekaraokechannel6967", "@PontodoKaraok\u00ea2", "@KaraokeMusicID", "@KaraokeAcusticoBrMoises", "@PianoKaraokeChannel", "@Karaoke_em_HD", "@PontodoKaraok\u00ea3", "@PuroMariachiKaraoke", "@gpkaraoke", "@SfalsinProducoes", "@JJKaraoke-9", "@clubinhodokaraoke2", "@kingkaraokelyrics", "@karaoke_line", "@ggkaraokeshow", "@02031971100", "@gennokaraoke", "@palcokaraoke9805", "@karaokegospel1047", "@soKaraokeTope", "@ClubinhodoKaraok\u00eaFL", "@partytymekaraokeemportugue9266", "@karaokenotom", "@pemandukaraokesedih", "@AlyssonPe\u00f1aKaraok\u00ea", "@BetinhoTeclas-karaok\u00eaePlayback", "@KaraokeTotal", "@cante_karaoke", "@Gabibis_Karaoke", "@LatestKaraokeChannel", "@FrannLima.", "@kantekaraoke_", "@karaokejsstudio", "@JuntosnoKaraoke", "@SuaVozeViol\u00e3o", "@LeleSongs.lyrics", "@playbackkaraokegospel2023", "@KaraokeLatinoCo", "@CanalOkekaraoke", "@KantaKARAUKE", "@killerkaraoke7816", "@ViolaoKaraokePro", "@VALDATAKARAOKEMUSICAL"];
 const CORES = [["roxo","#8B5CF6"],["rosa","#EC4899"],["laranja","#F97316"],["verde","#22C55E"],["azul","#3B82F6"],["vermelho","#EF4444"]];
 const GRADS = [["#7C3AED","#EC4899"],["#F97316","#EC4899"],["#22C55E","#0EA5E9"],["#3B82F6","#7C3AED"],["#EF4444","#F59E0B"],["#A855F7","#06B6D4"],["#DB2777","#7C3AED"],["#0EA5E9","#22C55E"]];
 const REACTS = ["🔥","👏","😂","🎤"];
@@ -338,7 +340,7 @@ async function bootFirebase(watchdog) {
     firebase.initializeApp(FIREBASE);
     const auth = firebase.auth(), fs = firebase.firestore(); try { fs.settings({ ignoreUndefinedProperties: true }); } catch {}
     const ROOT = "festas/" + FESTA_ID + "/";
-    S.kind = "db"; S.fb = auth;
+    S.kind = "db"; S.fb = auth; S.fs = fs;
     S.db = { doc: p => fs.doc(ROOT + p), collection: n => fs.collection(ROOT + n) };
     let started = false;
     auth.onAuthStateChanged(async u => {
@@ -474,16 +476,17 @@ function guestMusicas() {
     <select data-f="fd" aria-label="Década"><option value="">Década</option>${dec.map(g => `<option ${G.fd===g?"selected":""}>${esc(g)}</option>`).join("")}</select>
     <select data-f="fl" aria-label="Dificuldade"><option value="">Dificuldade</option>${[1,2,3].map(n => `<option value="${n}" ${G.fl==n?"selected":""}>${"★".repeat(n)}</option>`).join("")}</select>`);
   const fs = favs.get();
-  if (!c.songs.length) return region($("#gres"), D.catLoaded || (S.kind === "local") ? `<div class="empty"><b>O catálogo ainda está vazio</b>Peça ao host para carregar as músicas. Enquanto isso, você pode colar o link de um vídeo de karaokê.</div>${pasteForm()}` : `<div class="loading" style="min-height:30vh"><div class="spin"></div></div>`);
+  if (!c.songs.length && !G.q) return region($("#gres"), D.catLoaded || (S.kind === "local") ? `<div class="empty"><b>O catálogo ainda está vazio</b>Peça ao host para carregar as músicas. Enquanto isso, você pode colar o link de um vídeo de karaokê.</div>${pasteForm()}` : `<div class="loading" style="min-height:30vh"><div class="spin"></div></div>`);
   const filtering = G.q || G.fg || G.fd || G.fl;
   if (filtering) {
     const q = G.q.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
     const norm = s => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
     const res = c.songs.filter(s => (!q || norm(s.titulo + " " + s.artista).includes(q)) && (!G.fg || s.genero === G.fg) && (!G.fd || s.decada === G.fd) && (!G.fl || s.dificuldade == G.fl));
     return region($("#gres"), `<div class="sect"><p class="mute small">${res.length} ${res.length === 1 ? "música" : "músicas"}</p><div class="list">${res.map(s => songRow(s, fs)).join("")}</div>
-      ${res.length ? "" : `<div class="empty"><b>Não achei no catálogo</b>Que tal procurar no YouTube?</div>`}
-      <div class="card sect"><h3>Buscar no YouTube</h3><p class="small mute">Procure "${esc(G.q || "a música")} karaokê" no YouTube e cole o link aqui.</p>
-      ${ytApiPossible() ? `<button class="btn sm" data-act="ytsearch" style="margin:8px 0">Buscar com a API</button><div id="ytres"></div>` : ""}
+      ${res.length || YX.rows?.length ? "" : `<div class="empty"><b>Não achei no catálogo</b>Que tal procurar no YouTube?</div>`}
+      ${ytSection()}
+      <div class="card sect"><h3>${YX.rows?.length ? "Não achou? Cole o link" : "Buscar no YouTube"}</h3><p class="small mute">Procure "${esc(G.q || "a música")} karaokê" no YouTube e cole o link aqui.</p>
+      ${ytApiPossible() && !YX.rows?.length ? `<button class="btn sm" data-act="ytsearch" style="margin:8px 0">Buscar com a API</button><div id="ytres"></div>` : ""}
       <a class="btn sm" href="https://www.youtube.com/results?search_query=${encodeURIComponent((G.q || "") + " karaokê")}" target="_blank" rel="noopener" style="margin:8px 0">Abrir busca no YouTube ↗</a>${pasteForm()}</div></div>`);
   }
   const pls = c.playlists, arts = c.artists, gf = G.artG || "";
@@ -573,9 +576,9 @@ async function joinQueue(s) {
 }
 
 /* ================= YouTube Data API (funciona quando hospedado fora do artifact) ================= */
-function ytApiPossible() { return !!ev().apiKey && !S.inArtifact; }
+function ytApiPossible() { return !!ytKey() && !S.inArtifact; }
 async function ytSearch(q) {
-  const key = ev().apiKey, ck = "yts:" + q.toLowerCase();
+  const key = ytKey(), ck = "yts:" + q.toLowerCase();
   const cache = local.read("cache") || {};
   if (cache[ck] && now() - cache[ck].t < 864e5) return cache[ck].v;
   const r = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=12&q=${encodeURIComponent(q + " karaokê")}&key=${encodeURIComponent(key)}`);
@@ -589,11 +592,149 @@ async function ytSearch(q) {
   return v;
 }
 async function ytMeta(ids) {
-  const key = ev().apiKey; if (!ids.length) return {};
+  const key = ytKey(); if (!ids.length) return {};
   const r = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=status,contentDetails&id=${ids.join(",")}&key=${encodeURIComponent(key)}`);
   const j = await r.json(), out = {};
   for (const it of j.items || []) { const m = it.contentDetails.duration.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/) || []; out[it.id] = { ok: it.status.embeddable, dur: (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) }; }
   return out;
+}
+
+/* ================= Índice próprio dos canais de karaokê =================
+   O host lê os uploads de cada canal (playlistItems: 1 unidade a cada 50 vídeos) e grava em
+   festas/_global/ytindex. Os convidados baixam o índice uma vez (cache no IndexedDB por versão)
+   e buscam localmente: custo zero de cota por pesquisa, e só aparecem vídeos desses canais. */
+const ytKey = () => ev().apiKey || "";
+const YX = { meta: null, rows: null, loading: null, err: "", busy: false, prog: "" };
+const GIDX = () => S.fs.collection("festas/_global/ytindex");
+const idb = {
+  open() { return this.p ||= new Promise((ok, no) => { const r = indexedDB.open("kanta", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); },
+  async get(k) { try { const db = await this.open(); return await new Promise(ok => { const q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); }); } catch { return null; } },
+  async set(k, v) { try { const db = await this.open(); db.transaction("kv", "readwrite").objectStore("kv").put(v, k); } catch {} }
+};
+const normTxt = s => String(s || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+function rowsFromChunk(d) { return String(d.d || "").split("\n").filter(Boolean).map(l => { const i = l.indexOf("\t"); const id = l.slice(0, i), t = l.slice(i + 1); return [id, t, d.t || d.h, d.h, normTxt(t)]; }); }
+async function loadIndex(force) {
+  if (!S.fs) { YX.rows = []; return YX.rows; }
+  if (YX.rows && !force) return YX.rows;
+  if (YX.loading) return YX.loading;
+  YX.loading = (async () => {
+    try {
+      const m = await GIDX().doc("meta").get();
+      if (!m.exists) { YX.meta = null; YX.rows = []; return YX.rows; }
+      const meta = YX.meta = m.data();
+      const cached = force ? null : await idb.get("ytindex");
+      if (cached && cached.version === meta.version) return (YX.rows = cached.rows);
+      const docs = await Promise.all((meta.chunks || []).map(id => GIDX().doc(id).get()));
+      const rows = docs.filter(d => d.exists).flatMap(d => rowsFromChunk(d.data()));
+      YX.rows = rows; idb.set("ytindex", { version: meta.version, rows });
+      return rows;
+    } catch (e) { console.warn(e); YX.err = e.message; YX.rows = []; return YX.rows; }
+    finally { YX.loading = null; }
+  })();
+  return YX.loading;
+}
+function searchIndex(q, max = 40) {
+  const toks = normTxt(q).split(" ").filter(Boolean); if (!toks.length || !YX.rows) return [];
+  const out = [];
+  for (const r of YX.rows) {
+    if (!toks.every(t => r[4].includes(t))) continue;
+    const words = " " + r[4] + " ";
+    const score = toks.reduce((s, t) => s + (words.includes(" " + t + " ") ? 2 : 1), 0) - r[4].length / 400;
+    out.push([score, r]);
+  }
+  return out.sort((a, b) => b[0] - a[0]).slice(0, max).map(x => x[1]);
+}
+function cleanTitle(t) {
+  const k = /(karaok|playback|instrumental|sing ?along|vers[aã]o|version|com letra|with lyrics|lyrics)/i;
+  let s = String(t).replace(/[\(\[\{][^\)\]\}]*[\)\]\}]/g, m => k.test(m) ? " " : m);
+  s = s.split(/\s[|•]\s/).filter(p => !k.test(p) || p.length > 40).join(" | ") || s;
+  s = s.replace(/(?<!\p{L})(karaok[eê]|playback|instrumental)(?!\p{L})/giu, " ").replace(/\s{2,}/g, " ").replace(/^[\s\-–|:]+|[\s\-–|:]+$/g, "").trim();
+  return s || String(t);
+}
+async function ytApi(path, params) {
+  const key = ytKey(); if (!key) throw new Error("sem chave da API");
+  const u = new URL("https://www.googleapis.com/youtube/v3/" + path);
+  for (const [k, v] of Object.entries({ ...params, key })) u.searchParams.set(k, v);
+  const r = await fetch(u); const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error?.message || ("erro " + r.status));
+  return j;
+}
+async function joinFromYT(id, titulo, canal) {
+  if (meP()?.papel !== "cantor") return toast("Vire cantor (aba Palco) para entrar na fila.");
+  let dur = 240;
+  if (ytKey()) { try { const m = (await ytMeta([id]))[id]; if (m && !m.ok) return toast("Esse vídeo não pode tocar fora do YouTube. Escolha outro."); if (m?.dur) dur = m.dur; } catch (e) { console.warn(e); } }
+  joinQueue({ id: "yt-" + id, titulo: cleanTitle(titulo).slice(0, 80), artista: canal || "YouTube", youtubeId: id, duracao: dur });
+}
+async function buildIndex(handles) {
+  if (YX.busy) return; YX.busy = true; YX.err = "";
+  const say = t => { YX.prog = t; const el = $("#ixprog"); if (el) el.textContent = t; };
+  try {
+    await loadIndex(true);
+    const old = YX.meta || { channels: {} }, oldRows = YX.rows || [];
+    const channels = {}, chunks = [], erros = [];
+    let n = 0, units = 0;
+    for (const raw of handles) {
+      const h = raw.startsWith("@") ? raw : "@" + raw; n++;
+      say(`${n}/${handles.length} · ${h} …`);
+      try {
+        const c = (await ytApi("channels", { part: "snippet,contentDetails", forHandle: h })).items?.[0]; units++;
+        if (!c) { erros.push(h + ": canal não encontrado"); continue; }
+        const uploads = c.contentDetails.relatedPlaylists.uploads, title = c.snippet.title;
+        const prev = old.channels?.[h], lines = [];
+        let page = "", hit = false;
+        do {
+          const j = await ytApi("playlistItems", { part: "snippet", maxResults: 50, playlistId: uploads, pageToken: page, fields: "nextPageToken,items(snippet(title,resourceId/videoId))" }); units++;
+          for (const it of j.items || []) {
+            const id = it.snippet?.resourceId?.videoId, t = String(it.snippet?.title || "").replace(/[\t\n]/g, " ");
+            if (prev?.lastId && id === prev.lastId) { hit = true; break; }
+            if (id && !/^(private|deleted) video$/i.test(t)) lines.push(id + "\t" + t);
+          }
+          page = hit ? "" : (j.nextPageToken || "");
+          say(`${n}/${handles.length} · ${title}: ${lines.length} vídeos novos…`);
+        } while (page);
+        if (hit) for (const r of oldRows) if (r[3] === h) lines.push(r[0] + "\t" + r[1]);
+        const seen = new Set(), uniq = lines.filter(l => { const id = l.slice(0, 11); return !seen.has(id) && seen.add(id); });
+        const base = "c_" + h.slice(1).toLowerCase().replace(/[^a-z0-9]+/g, "_"), mine = [];
+        for (let i = 0; i * 4000 < uniq.length; i++) {
+          const id = base + "_" + i; mine.push(id);
+          await GIDX().doc(id).set({ h, t: title, d: uniq.slice(i * 4000, (i + 1) * 4000).join("\n") });
+        }
+        for (const extra of (prev?.chunks || []).filter(x => !mine.includes(x))) await GIDX().doc(extra).delete().catch(() => {});
+        channels[h] = { title, uploads, lastId: uniq[0]?.slice(0, 11) || "", count: uniq.length, chunks: mine };
+        chunks.push(...mine);
+      } catch (e) { erros.push(h + ": " + e.message); if (old.channels?.[h]) { channels[h] = old.channels[h]; chunks.push(...old.channels[h].chunks); } if (/quota/i.test(e.message)) break; }
+    }
+    for (const [h, ch] of Object.entries(old.channels || {})) if (!channels[h] && !handles.some(x => (x.startsWith("@") ? x : "@" + x) === h)) for (const id of ch.chunks || []) await GIDX().doc(id).delete().catch(() => {});
+    const total = Object.values(channels).reduce((s, c) => s + c.count, 0);
+    await GIDX().doc("meta").set({ version: now(), chunks, channels, handles, total, erros: erros.slice(0, 50), updatedAt: now() });
+    await loadIndex(true);
+    say(`Pronto: ${total.toLocaleString("pt-BR")} vídeos de ${Object.keys(channels).length} canais (≈${units} unidades da cota).${erros.length ? " " + erros.length + " canal(is) com erro." : ""}`);
+    toast("Índice atualizado ✓");
+  } catch (e) { console.error(e); YX.err = e.message; say("Falhou: " + e.message); }
+  finally { YX.busy = false; render(); }
+}
+function hostIndice() {
+  if (!S.fs) return `<div class="card"><h3>Busca YouTube</h3><p class="mute">O índice de canais precisa do Firebase (só funciona no site publicado).</p></div>`;
+  if (!YX.meta && !YX.rows && !YX.loading) loadIndex().then(() => render());
+  const m = YX.meta, list = (m?.handles?.length ? m.handles : CANAIS_PADRAO).join("\n");
+  const chs = Object.entries(m?.channels || {}).sort((a, b) => b[1].count - a[1].count);
+  return `<div class="hgrid"><form class="card" data-form="index"><h3>Índice de canais de karaokê</h3>
+    <p class="small mute">A busca dos convidados mostra só vídeos destes canais, sem gastar cota a cada pesquisa. Montar a primeira vez gasta 1 unidade a cada 50 vídeos (a cota grátis é 10.000 por dia); atualizar depois só lê o que é novo.</p>
+    ${ytKey() ? "" : `<p class="warnbox">Cole a chave da YouTube Data API na aba Evento antes de montar o índice.</p>`}
+    <label for="ixh">Canais (um @handle por linha)</label><textarea id="ixh" name="handles" rows="10">${esc(list)}</textarea>
+    <button class="btn pri sect" type="submit" ${YX.busy || !ytKey() ? "disabled" : ""}>${m ? "Atualizar índice" : "Montar índice"}</button>
+    <p class="small sect" id="ixprog" aria-live="polite">${esc(YX.prog)}</p></form>
+    <section class="card"><h3>Situação</h3>${m ? `<p><b>${(m.total || 0).toLocaleString("pt-BR")}</b> vídeos de <b>${chs.length}</b> canais · atualizado em ${new Date(m.updatedAt).toLocaleString("pt-BR")}</p>
+    ${(m.erros || []).length ? `<details class="sect"><summary>${m.erros.length} canal(is) com erro</summary><p class="small mute">${m.erros.map(esc).join("<br>")}</p></details>` : ""}
+    <div class="list sect small">${chs.map(([h, c]) => `<div class="row" style="justify-content:space-between"><span>${esc(c.title)} <span class="mute">${esc(h)}</span></span><b>${c.count.toLocaleString("pt-BR")}</b></div>`).join("")}</div>` : `<p class="mute">${YX.loading ? "Carregando…" : "Ainda não existe índice."}</p>`}</section></div>`;
+}
+function ytSection() {
+  if (!S.fs || !G.q || normTxt(G.q).length < 2) return "";
+  if (!YX.rows) { loadIndex().then(() => { $("#gres") && ($("#gres")._last = ""); render(); }); return `<div class="card sect"><h3>Vídeos de karaokê</h3><div class="spin"></div></div>`; }
+  if (!YX.rows.length) return "";
+  const r = searchIndex(G.q);
+  return `<div class="card sect"><h3>Vídeos de karaokê</h3><p class="small mute">${r.length ? `${r.length}${r.length === 40 ? "+" : ""} vídeos dos canais de karaokê` : "Nenhum vídeo dos canais de karaokê com esse nome."}</p>
+    <div class="list sect">${r.map(([id, t, canal]) => `<div class="song"><img src="https://i.ytimg.com/vi/${esc(id)}/mqdefault.jpg" alt="" loading="lazy" style="width:72px;height:40px;object-fit:cover;border-radius:8px"><div style="min-width:0"><div class="t1">${esc(cleanTitle(t))}</div><div class="t2">${esc(canal)}</div></div><button class="btn sm pri" data-act="ytjoin" data-id="${esc(id)}" data-k="${esc(t)}" data-c="${esc(canal)}">Cantar</button></div>`).join("")}</div></div>`;
 }
 
 /* ================= TV ================= */
@@ -766,14 +907,14 @@ function renderHost() {
   if (built !== "host") {
     built = "host";
     app.innerHTML = `<div class="hwrap"><header class="row" style="justify-content:space-between"><div class="brand">${LOGO}<span>Painel do host</span></div><div class="row"><a class="btn sm" href="#tv">Abrir TV</a><a class="btn sm" href="#convidado">Ver como convidado</a></div></header>
-    <div id="hwarn"></div><nav class="htabs" role="tablist">${[["palco","Palco e fila"],["evento","Evento"],["musicas","Músicas"],["playlists","Playlists"],["artistas","Cantores"],["ranking","Ranking e export"]].map(([k, l]) => `<button role="tab" data-act="htab" data-k="${k}" aria-selected="${H.tab===k}">${l}</button>`).join("")}</nav><main id="hmain"></main></div>`;
+    <div id="hwarn"></div><nav class="htabs" role="tablist">${[["palco","Palco e fila"],["evento","Evento"],["musicas","Músicas"],["playlists","Playlists"],["artistas","Cantores"],["indice","Busca YouTube"],["ranking","Ranking e export"]].map(([k, l]) => `<button role="tab" data-act="htab" data-k="${k}" aria-selected="${H.tab===k}">${l}</button>`).join("")}</nav><main id="hmain"></main></div>`;
   }
   document.querySelectorAll(".htabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.k === H.tab));
   const e = ev();
   region($("#hwarn"), (S.kind === "local" && !S.fb ? `<p class="warnbox">Modo local: os dados ficam só neste navegador (as abas TV, host e convidado se sincronizam entre si). Para celulares de verdade, use o link do artifact no Claude.</p>` : "") +
     (e.aviso && now() - (e.avisoT || 0) < 6e5 ? `<p class="warnbox" style="margin-top:8px">⚠️ ${esc(e.aviso)} <button class="btn sm ghost" data-act="clearaviso">ok</button></p>` : "") +
     (!D.catalog && D.catLoaded !== false ? "" : ""));
-  const fn = { palco: hostPalco, evento: hostEvento, musicas: hostMusicas, playlists: hostPlaylists, artistas: hostArtistas, ranking: hostRanking }[H.tab];
+  const fn = { palco: hostPalco, evento: hostEvento, musicas: hostMusicas, playlists: hostPlaylists, artistas: hostArtistas, indice: hostIndice, ranking: hostRanking }[H.tab];
   region($("#hmain"), fn());
 }
 function hostPalco() {
@@ -887,6 +1028,7 @@ document.addEventListener("click", async e => {
       try { const r = await ytSearch(G.q); box.innerHTML = r.map(v => `<div class="song" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="t1">${esc(v.titulo)}</div><div class="t2">${esc(v.canal)} · ${fmt(v.duracao)}</div></div><button class="btn sm" data-act="ytpick" data-id="${esc(v.youtubeId)}" data-k="${esc(v.titulo)}" data-d="${v.duracao}">Usar</button></div>`).join("") || "<p class='mute'>Nada encontrado.</p>"; }
       catch (err) { box.innerHTML = `<p class="warnbox">A busca não funcionou (${esc(err.message)}). Cole o link manualmente.</p>`; } break;
     }
+    case "ytjoin": joinFromYT(id, k, b.dataset.c); break;
     case "ytpick": joinQueue({ id: "yt-" + id, titulo: k.slice(0, 80), artista: "YouTube", youtubeId: id, duracao: +b.dataset.d || 240 }); break;
     case "tvaudio": TV.audioOk = true; try { await document.documentElement.requestFullscreen?.(); } catch {} render(); break;
     // host
@@ -964,6 +1106,7 @@ document.addEventListener("submit", async e => {
     if (link && !/^https:\/\//.test(link)) return toast("O link precisa começar com https://");
     await setEvent({ nome: String(fd.get("nome")).trim() || "Minha festa", data: fd.get("data"), codigo, link }); toast("Evento salvo");
   }
+  if (kind === "index") { const hs = String(fd.get("handles") || "").split(/[\s,]+/).map(s => s.trim()).filter(Boolean); if (!hs.length) return toast("Coloque pelo menos um canal."); buildIndex([...new Set(hs)]); render(); return; }
   if (kind === "api") { await setEvent({ apiKey: String(fd.get("apiKey") || "").trim(), canais: String(fd.get("canais") || "").split("\n").map(s => s.trim()).filter(Boolean) }); toast("Configuração salva"); }
   if (kind === "addsong") {
     const yid = ytId(fd.get("url"));
