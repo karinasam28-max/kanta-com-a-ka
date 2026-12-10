@@ -158,6 +158,7 @@ td.num{text-align:right;white-space:nowrap}
 .conf{position:absolute;top:-20px;width:12px;height:20px;border-radius:3px;animation:fall linear forwards;z-index:29}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
 .tvhint{position:absolute;top:2vh;right:2vw;font-size:14px;z-index:40}
+.tvctl{position:absolute;top:2vh;left:2vw;z-index:40;display:flex;gap:8px;opacity:.35;transition:opacity .2s}.tvctl:hover,.tvctl:focus-within{opacity:1}.tvctl .btn{min-height:40px;font-size:14px}
 .spot{position:absolute;inset:-20% -10% auto;height:70%;background:radial-gradient(closest-side,rgba(236,72,153,.18),transparent);pointer-events:none}
 .prep.res .av{width:clamp(90px,11vw,180px);height:clamp(90px,11vw,180px);font-size:clamp(40px,5vw,80px)}
 .crown{font-size:clamp(60px,8vw,140px)}
@@ -791,7 +792,8 @@ function tvBody(st) {
   if (st.fase === "prep") return `<div class="prep">${avatar(singer)}<h1 style="color:${colorOf(singer?.cor)}">${esc(singer?.nome || "Alguém")}</h1><p style="font-size:1.4em">${esc(p.song.titulo)} <span class="mute">— ${esc(p.song.artista)}</span></p><p class="mute">Prepare-se!</p><div class="cd" data-cd="prep">5</div></div>`;
   if (st.fase === "playing") {
     const strip = `<div class="strip">${avatar(singer)}<div><div style="font-family:'Baloo 2';font-weight:800;font-size:1.5em;line-height:1">${esc(singer?.nome || "")}</div><div>${esc(p.song.titulo)} — ${esc(p.song.artista)}</div></div><div class="nx"><span>Próximos</span>${next3.map(q => { const x = part(q.pid); return `<div>${avatar(x, "s")}<span>${esc(x?.nome || "")}</span></div>`; }).join("") || "<div>Fila vazia</div>"}</div></div>`;
-    if (TV.ytState === "ok" && p.song.youtubeId) return `<div id="ytwrap"><div id="yt"></div></div>${strip}`;
+    const ctl = S.owner ? `<div class="tvctl"><button class="btn sm" data-act="ctl" data-k="skip">⏭ Pular música</button><button class="btn sm" data-act="ctl" data-k="end">■ Encerrar e votar</button></div>` : "";
+    if (TV.ytState === "ok" && p.song.youtubeId) return `<div id="ytwrap"><div id="yt"></div></div>${strip}${ctl}`;
     const link = p.song.youtubeId ? `https://www.youtube.com/watch?v=${encodeURIComponent(p.song.youtubeId)}` : "";
     return `<div style="position:absolute;inset:0 0 15vh 0;display:grid;place-items:center;padding:3vw"><div class="fallback">
       <h1>${esc(p.song.titulo)}</h1><p class="mute">${esc(p.song.artista)}</p>
@@ -830,7 +832,7 @@ function mountPlayer(st) {
   const p = st.perf;
   if (TV.ytState !== "ok" || !p.song.youtubeId || TV.playerFor === p.id || !$("#yt")) return;
   TV.playerFor = p.id;
-  TV.player = new YT.Player("yt", { videoId: p.song.youtubeId, playerVars: { autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1 },
+  TV.player = new YT.Player("yt", { videoId: p.song.youtubeId, playerVars: { autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1, start: Math.max(0, Math.floor(((st.paused ? st.pausedAt : now()) - st.t) / 1000) - 2) },
     events: {
       onReady: e => { try { e.target.playVideo(); } catch {} },
       onStateChange: e => { if (e.data === 0 && isDriver() && stage().perf?.id === p.id) toVoting(); },
@@ -919,6 +921,7 @@ function tick() {
   if (!isDriver() || !S.ready || stageBusy) return;
   if ((st.fase === "idle" || !D.stage) && D.queue.length) startNext();
   else if (st.fase === "prep" && t - st.t >= PREP_MS) setStage({ ...st, fase: "playing", t, paused: false });
+  else if (["prep","playing"].includes(st.fase) && !st.paused && st.perf && t - st.t > ((st.perf.song.duracao || 240) + 600) * 1000) skipPerf(); // palco abandonado (TV fechada no meio da música)
   else if (st.fase === "playing" && !st.paused && !(TV.ytState === "ok" && st.perf.song.youtubeId) && TV.ytState !== "loading" && t - st.t > ((st.perf.song.duracao || 240) + 5) * 1000) toVoting();
   else if (st.fase === "voting" && t >= st.endsAt) closeVote();
   else if (st.fase === "result" && t - st.t >= RESULT_MS) setStage({ fase: "idle", t });
