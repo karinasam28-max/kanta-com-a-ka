@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Troque pelo e-mail da conta de host que você criar em Authentication
+    function isHost() {
+      return request.auth != null && request.auth.token.email == "SEU_EMAIL_DE_HOST@exemplo.com";
+    }
+    match /festas/{festa}/{colecao}/{docId} {
+      // Qualquer pessoa com o link entra como anônima e pode ler a festa
+      allow read: if request.auth != null;
+      // Host escreve tudo; convidado só escreve o próprio documento
+      allow write: if isHost()
+        || (request.auth != null
+            && colecao in ['participants', 'queue', 'votes', 'reactions', 'controls']
+            && request.auth.uid == docId
+            && request.resource.size() < 20);
+      allow delete: if isHost()
+        || (request.auth != null && colecao in ['queue', 'participants'] && request.auth.uid == docId);
+    }
+  }
+}
