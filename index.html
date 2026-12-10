@@ -348,16 +348,14 @@ async function bootFirebase(watchdog) {
     });
   } catch (e) { console.error(e); clearTimeout(watchdog); S.err = "Não consegui conectar ao Firebase. Confira a configuração e a internet."; render(); }
 }
-async function hostLogin(email, senha) {
-  try { await S.fb.signInWithEmailAndPassword(email, senha); toast("Bem-vinda, host!"); }
-  catch (e) { toast("Login do host falhou: confira e-mail e senha."); }
+async function hostLogin() {
+  try { await S.fb.signInWithPopup(new firebase.auth.GoogleAuthProvider()); toast("Bem-vinda, host!"); }
+  catch (e) { console.warn(e); toast("Login do host não concluído. Tente de novo."); }
 }
 function hostLoginHTML(where) {
   return `<div class="loading"><form class="card" data-form="hlogin" style="max-width:420px;width:100%;text-align:left"><div class="brand">${LOGO}<span>${where}</span></div>
-    <p class="mute sect">Entre com a conta de host criada no Firebase. Convidados não precisam disso.</p>
-    <label for="hle">E-mail</label><input id="hle" name="email" type="email" autocomplete="username" required>
-    <label for="hls">Senha</label><input id="hls" name="senha" type="password" autocomplete="current-password" required>
-    <button class="btn pri big sect" type="submit">Entrar como host</button><a class="btn ghost big" href="#convidado" style="margin-top:8px">Ir para a festa</a></form></div>`;
+    <p class="mute sect">Entre com a sua conta Google de host. Convidados não precisam disso.</p>
+    <button class="btn pri big sect" type="submit">Entrar com Google</button><a class="btn ghost big" href="#convidado" style="margin-top:8px">Ir para a festa</a></form></div>`;
 }
 function startWatches(watchdog) {
   const done = k => { loaded.add(k); if (loaded.size >= 4 && !S.ready) { S.ready = true; clearTimeout(watchdog); } render(); };
@@ -939,7 +937,7 @@ document.addEventListener("change", async e => {
 document.addEventListener("submit", async e => {
   e.preventDefault();
   const f = e.target, fd = new FormData(f), kind = f.dataset.form || f.id;
-  if (kind === "hlogin") return hostLogin(String(fd.get("email")).trim(), String(fd.get("senha")));
+  if (kind === "hlogin") return hostLogin();
   if (kind === "onb") {
     const nome = $("#onome").value.trim(); if (!nome) return;
     $("#ogo").disabled = true; $("#ogo").textContent = "Entrando…";

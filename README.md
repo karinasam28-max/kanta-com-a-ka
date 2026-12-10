@@ -12,7 +12,7 @@ Site: https://karinasam28-max.github.io/kanta-com-a-ka/
 
 1. Em https://console.firebase.google.com crie um projeto e adicione um **app Web**.
 2. Copie `apiKey`, `authDomain`, `projectId` e `appId` para `const FIREBASE` no topo do script em `index.html` (essa config não é secreta).
-3. Em **Authentication > Sign-in method**, ative **Anônimo** e **E-mail/senha**. Em **Users**, crie o seu usuário de host.
+3. Em **Authentication > Sign-in method**, ative **Anônimo** (convidados) e **Google** (host).
 4. Em **Authentication > Settings > Authorized domains**, adicione `karinasam28-max.github.io`.
 5. Em **Firestore Database**, crie o banco e cole as regras de `firestore.rules`, trocando `SEU_EMAIL_DE_HOST@exemplo.com` pelo e-mail do host.
 6. Para começar uma festa nova com tudo zerado, troque `FESTA_ID` no topo do script.
