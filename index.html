@@ -539,7 +539,7 @@ function guestPalco(me) {
   let html = `<h2 class="sect">Palco</h2>`;
   if (mine && ["prep","playing"].includes(st.fase)) {
     html += `<div class="card sect" style="border-color:#EC4899"><h3>É a sua vez! 🎤</h3><p class="mute">${esc(p.song.titulo)}</p><div class="row" style="margin-top:10px">
-      <button class="btn grow" data-act="ctl" data-k="pause">${st.paused ? "▶ Continuar" : "⏸ Pausar"}</button><button class="btn grow" data-act="ctl" data-k="skip">⏭ Pular</button><button class="btn pri grow" data-act="ctl" data-k="end">■ Encerrar</button></div></div>`;
+      <button class="btn grow" data-act="ctl" data-k="play">▶ Tocar</button><button class="btn grow" data-act="ctl" data-k="pause">${st.paused ? "▶ Continuar" : "⏸ Pausar"}</button><button class="btn grow" data-act="ctl" data-k="skip">⏭ Pular</button><button class="btn pri grow" data-act="ctl" data-k="end">■ Encerrar</button></div></div>`;
   }
   if (st.fase === "voting" && p) {
     const myVote = D.votes.find(v => v.id === me.id && v.perf === p.id);
@@ -779,7 +779,7 @@ function renderTV() {
   const key = f + ":" + (st.perf?.id || "") + ":" + (f === "playing" ? TV.ytState : "");
   if (built !== "tv") { built = "tv"; app.innerHTML = `<div class="tv"><div class="spot"></div><div id="tvc" class="tvc"></div><div id="tvfx"></div><div class="tvhint" id="tvh"></div></div>`; }
   const tvh = $("#tvh");
-  tvh.innerHTML = !S.owner ? `<span class="pill">Modo espectador: só quem criou a festa controla o palco</span>` : !TV.audioOk ? `<button class="btn sm pri" data-act="tvaudio">Ativar som e tela cheia</button>` : "";
+  tvh.innerHTML = !S.owner ? `<span class="pill">Modo espectador: só quem criou a festa controla o palco</span>` : TV.muted ? `<button class="btn pri big" data-act="tvaudio" style="width:auto;font-size:1.3em">🔊 Clique aqui para ligar o som</button>` : !TV.audioOk ? `<button class="btn sm pri" data-act="tvaudio">Ativar som e tela cheia</button>` : "";
   const c = $("#tvc");
   if (c.dataset.k !== key || f === "idle" || f === "final" || f === "voting") {
     if (!(f === "playing" && c.dataset.k === key)) { c.dataset.k = key; c.innerHTML = tvBody(st); }
@@ -795,7 +795,7 @@ function tvBody(st) {
   if (st.fase === "prep") return `<div class="prep">${avatar(singer)}<h1 style="color:${colorOf(singer?.cor)}">${esc(singer?.nome || "Alguém")}</h1><p style="font-size:1.4em">${esc(p.song.titulo)} <span class="mute">— ${esc(p.song.artista)}</span></p><p class="mute">Prepare-se!</p><div class="cd" data-cd="prep">5</div></div>`;
   if (st.fase === "playing") {
     const strip = `<div class="strip">${avatar(singer)}<div><div style="font-family:'Baloo 2';font-weight:800;font-size:1.5em;line-height:1">${esc(singer?.nome || "")}</div><div>${esc(p.song.titulo)} — ${esc(p.song.artista)}</div></div><div class="nx"><span>Próximos</span>${next3.map(q => { const x = part(q.pid); return `<div>${avatar(x, "s")}<span>${esc(x?.nome || "")}</span></div>`; }).join("") || "<div>Fila vazia</div>"}</div></div>`;
-    const ctl = S.owner ? `<div class="tvctl"><button class="btn sm" data-act="ctl" data-k="skip">⏭ Pular música</button><button class="btn sm" data-act="ctl" data-k="end">■ Encerrar e votar</button></div>` : "";
+    const ctl = S.owner ? `<div class="tvctl"><button class="btn sm" data-act="ctl" data-k="play">▶ Tocar</button><button class="btn sm" data-act="ctl" data-k="skip">⏭ Pular música</button><button class="btn sm" data-act="ctl" data-k="end">■ Encerrar e votar</button></div>` : "";
     if (TV.ytState === "ok" && p.song.youtubeId) return `<div id="ytwrap"><div id="yt"></div></div>${strip}${ctl}`;
     const link = p.song.youtubeId ? `https://www.youtube.com/watch?v=${encodeURIComponent(p.song.youtubeId)}` : "";
     return `<div style="position:absolute;inset:0 0 15vh 0;display:grid;place-items:center;padding:3vw"><div class="fallback">
@@ -831,14 +831,23 @@ function drawQR() {
   el.dataset.u = url; el.innerHTML = "";
   try { new QRCode(el, { text: url, width: 320, height: 320, colorDark: "#120A1F", colorLight: "#ffffff" }); } catch { el.innerHTML = `<p style="color:#120A1F;max-width:220px;font-size:16px">QR indisponível. Use o código ao lado.</p>`; }
 }
+// o navegador bloqueia vídeo com som antes de alguém clicar na página: se não começou, toca mudo e pede um clique
+function forcePlay() {
+  const pl = TV.player, st = stage(); if (!pl || st.fase !== "playing" || st.paused) return;
+  try {
+    pl.playVideo();
+    setTimeout(() => { try { const ps = pl.getPlayerState(); if (ps !== 1 && ps !== 3 && stage().fase === "playing" && !stage().paused) { pl.mute(); pl.playVideo(); TV.muted = true; render(); } } catch {} }, 1200);
+  } catch {}
+}
+addEventListener("pointerdown", () => { if (mode() !== "tv") return; TV.audioOk = true; if (TV.muted && TV.player) { try { TV.player.unMute(); TV.player.playVideo(); } catch {} TV.muted = false; render(); } }, true);
 function mountPlayer(st) {
   const p = st.perf;
   if (TV.ytState !== "ok" || !p.song.youtubeId || TV.playerFor === p.id || !$("#yt")) return;
   TV.playerFor = p.id;
   TV.player = new YT.Player("yt", { videoId: p.song.youtubeId, playerVars: { autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1, start: Math.max(0, Math.floor(((st.paused ? st.pausedAt : now()) - st.t) / 1000) - 2) },
     events: {
-      onReady: e => { try { e.target.playVideo(); } catch {} },
-      onStateChange: e => { if (e.data === 0 && isDriver() && stage().perf?.id === p.id) toVoting(); },
+      onReady: e => { try { if (TV.audioOk) e.target.unMute(); e.target.playVideo(); } catch {} setTimeout(forcePlay, 1500); },
+      onStateChange: e => { if (e.data === 1 && TV.muted && TV.audioOk) { try { e.target.unMute(); TV.muted = false; render(); } catch {} } if (e.data === 0 && isDriver() && stage().perf?.id === p.id) toVoting(); },
       onError: () => { if (!isDriver()) return; setEvent({ aviso: `O vídeo de "${p.song.titulo}" não carregou e foi pulado.`, avisoT: now() }); toast("Vídeo não carregou. Pulando…"); skipPerf(); }
     } });
 }
@@ -881,6 +890,10 @@ function runCmd(cmd) {
   if (cmd === "pause" && st.fase === "playing") {
     if (st.paused) { setStage({ ...st, paused: false, t: st.t + (now() - st.pausedAt) }); try { TV.player?.playVideo(); } catch {} }
     else { setStage({ ...st, paused: true, pausedAt: now() }); try { TV.player?.pauseVideo(); } catch {} }
+  }
+  if (cmd === "play" && st.fase === "playing") {
+    if (st.paused) setStage({ ...st, paused: false, t: st.t + (now() - st.pausedAt) });
+    forcePlay();
   }
   if (cmd === "skip" && ["prep","playing"].includes(st.fase)) skipPerf();
   if (cmd === "end" && ["prep","playing"].includes(st.fase)) toVoting();
@@ -956,7 +969,7 @@ function hostPalco() {
   const fase = { idle: "Palco livre", prep: "Prepare-se", playing: "Tocando", voting: "Votação aberta", result: "Resultado", final: "Rei/Rainha da noite" }[st.fase] || "Palco livre";
   return `<div class="hgrid"><section class="card"><h3>Agora: ${fase}</h3>
     ${p && st.fase !== "idle" && st.fase !== "final" ? `<div class="row sect">${avatar(part(p.pid))}<div class="grow"><b>${esc(part(p.pid)?.nome || "")}</b><div class="mute">${esc(p.song.titulo)} — ${esc(p.song.artista)}</div></div></div>
-    <div class="row sect">${["prep","playing"].includes(st.fase) ? `<button class="btn" data-act="ctl" data-k="pause">${st.paused ? "▶ Continuar" : "⏸ Pausar"}</button><button class="btn" data-act="ctl" data-k="skip">⏭ Pular música</button><button class="btn pri" data-act="ctl" data-k="end">■ Encerrar e votar</button>` : ""}
+    <div class="row sect">${["prep","playing"].includes(st.fase) ? `<button class="btn pri" data-act="ctl" data-k="play">▶ Tocar</button><button class="btn" data-act="ctl" data-k="pause">${st.paused ? "▶ Continuar" : "⏸ Pausar"}</button><button class="btn" data-act="ctl" data-k="skip">⏭ Pular música</button><button class="btn pri" data-act="ctl" data-k="end">■ Encerrar e votar</button>` : ""}
     ${st.fase === "voting" ? `<span class="pill">${D.votes.filter(v => v.perf === p.id).length} votos</span><button class="btn pri" data-act="ctl" data-k="closeVote">Encerrar votação</button>` : ""}${st.fase === "result" ? `<button class="btn pri" data-act="ctl" data-k="next">Próximo</button>` : ""}</div>` : `<p class="mute sect">${q.length ? "A TV chama o próximo automaticamente." : "Ninguém na fila."}</p>`}
     <p class="small mute sect">O palco anda pela tela da TV (#tv), aberta com a sua conta. Os botões daqui mandam comandos para ela.</p>
     <div class="row sect">${st.fase === "final" ? `<button class="btn" data-act="hfinal" data-k="idle">Voltar para a festa</button>` : `<button class="btn" data-act="hfinal" data-k="final">👑 Coroar Rei/Rainha da noite</button>`}</div></section>
@@ -1065,7 +1078,7 @@ document.addEventListener("click", async e => {
     }
     case "ytjoin": joinFromYT(id, k, b.dataset.c); break;
     case "ytpick": joinQueue({ id: "yt-" + id, titulo: k.slice(0, 80), artista: "YouTube", youtubeId: id, duracao: +b.dataset.d || 240 }); break;
-    case "tvaudio": TV.audioOk = true; try { await document.documentElement.requestFullscreen?.(); } catch {} render(); break;
+    case "tvaudio": TV.audioOk = true; if (TV.muted) { try { TV.player?.unMute(); TV.player?.playVideo(); } catch {} TV.muted = false; } try { await document.documentElement.requestFullscreen?.(); } catch {} render(); break;
     // host
     case "htab": H.tab = k; render(); break;
     case "clearaviso": setEvent({ aviso: "" }); break;
