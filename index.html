@@ -186,7 +186,8 @@ const REACTS = ["🔥","👏","😂","🎤"];
 const STICKERS = [{ k: "ka", nome: "Ka" }, { k: "papagaio", nome: "Lôro" }, { k: "calopsita", nome: "Mercedes" }, { k: "cachorro", nome: "Shaun" }, { k: "lulu", nome: "Lulu" }, { k: "bella", nome: "Bella" }, { k: "luiz", nome: "Luiz" }];
 const stkSrc = k => "stickers/" + k + ".webp";
 const turmaHTML = (cls = "turma") => `<div class="${cls}" aria-hidden="true">${STICKERS.map(s => `<img src="${stkSrc(s.k)}" alt="" loading="lazy">`).join("")}</div>`;
-const PREP_MS = 5000, VOTE_MS = 30000, RESULT_MS = 9000;
+const PREP_MS = 5000, VOTE_MS = 3000, RESULT_MS = 9000;
+const voteMs = () => { const v = +ev().votoSeg; return v >= 1 && v <= 120 ? v * 1000 : VOTE_MS; };
 const $ = (s, r = document) => r.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -899,7 +900,7 @@ async function startNext() {
     const p = part(item.pid); if (p) await store.set("participants/" + p.id, { ...p, sung: (p.sung || 0) + 1 });
   } catch (e) { console.warn(e); } finally { stageBusy = false; }
 }
-function toVoting() { const st = stage(); if (!st.perf) return; try { TV.player?.stopVideo(); } catch {} setStage({ fase: "voting", perf: st.perf, t: now(), endsAt: now() + VOTE_MS }); }
+function toVoting() { const st = stage(); if (!st.perf) return; try { TV.player?.stopVideo(); } catch {} setStage({ fase: "voting", perf: st.perf, t: now(), endsAt: now() + voteMs() }); }
 function skipPerf() { const st = stage(); if (st.perf) store.set("history/" + st.perf.id, { pid: st.perf.pid, titulo: st.perf.song.titulo, artista: st.perf.song.artista, nota: null, n: 0, t: now(), pulada: true }).catch(() => {}); setStage({ fase: "idle", t: now() }); }
 async function closeVote() {
   const st = stage(); if (!st.perf || stageBusy) return; stageBusy = true;
@@ -970,6 +971,7 @@ function hostEvento() {
     <label for="ecod">Código de convite (6 caracteres)</label><div class="row"><input id="ecod" name="codigo" value="${esc(e.codigo)}" maxlength="6" class="grow" style="text-transform:uppercase;width:auto"><button type="button" class="btn sm" data-act="gencode">Gerar</button></div>
     <label for="elink">Link do convite (endereço desta página)</label><input id="elink" name="link" value="${esc(e.link || "")}" placeholder="https://claude.ai/…">
     <p class="small mute">O QR code da TV leva para este link com #convidado no final.</p>
+    <label for="evoto">Tempo de votação dos jurados (segundos)</label><input id="evoto" name="votoSeg" type="number" min="1" max="120" value="${esc(String(e.votoSeg || VOTE_MS / 1000))}">
     <button class="btn pri sect" type="submit">Salvar evento</button></form>
     <form class="card" data-form="api"><h3>YouTube</h3>
     <label for="ekey">Chave da YouTube Data API v3</label><input id="ekey" name="apiKey" type="password" value="${esc(e.apiKey || "")}" autocomplete="off" placeholder="Opcional">
@@ -1137,7 +1139,8 @@ document.addEventListener("submit", async e => {
     if (codigo.length !== 6) return toast("O código precisa ter 6 letras ou números.");
     const link = String(fd.get("link") || "").trim();
     if (link && !/^https:\/\//.test(link)) return toast("O link precisa começar com https://");
-    await setEvent({ nome: String(fd.get("nome")).trim() || "Minha festa", data: fd.get("data"), codigo, link }); toast("Evento salvo");
+    const votoSeg = Math.min(120, Math.max(1, Math.round(+fd.get("votoSeg") || VOTE_MS / 1000)));
+    await setEvent({ nome: String(fd.get("nome")).trim() || "Minha festa", data: fd.get("data"), codigo, link, votoSeg }); toast("Evento salvo");
   }
   if (kind === "index") { const hs = String(fd.get("handles") || "").split(/[\s,]+/).map(s => s.trim()).filter(Boolean); if (!hs.length) return toast("Coloque pelo menos um canal."); buildIndex([...new Set(hs)]); render(); return; }
   if (kind === "api") { await setEvent({ apiKey: String(fd.get("apiKey") || "").trim(), canais: String(fd.get("canais") || "").split("\n").map(s => s.trim()).filter(Boolean) }); toast("Configuração salva"); }
