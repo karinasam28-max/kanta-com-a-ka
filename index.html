@@ -495,6 +495,8 @@ function guestMusicas() {
     <select data-f="fd" aria-label="Década"><option value="">Década</option>${dec.map(g => `<option ${G.fd===g?"selected":""}>${esc(g)}</option>`).join("")}</select>
     <select data-f="fl" aria-label="Dificuldade"><option value="">Dificuldade</option>${[1,2,3].map(n => `<option value="${n}" ${G.fl==n?"selected":""}>${"★".repeat(n)}</option>`).join("")}</select>`);
   const fs = favs.get();
+  if (S.fs && !YX.rows && !YX.loading) loadIndex().then(() => { $("#gres") && ($("#gres")._last = ""); render(); });
+  if (!c.songs.length && !G.q && (YX.rows?.length || YX.loading)) return region($("#gres"), `<div class="empty">${turmaHTML()}<b>Qual música você quer cantar?</b>${YX.rows?.length ? `Digite o nome da música ou do artista no campo acima. São ${YX.rows.length.toLocaleString("pt-BR")} vídeos de karaokê para escolher.` : `Carregando os vídeos de karaokê… (só demora assim na primeira vez)`}</div>`);
   if (!c.songs.length && !G.q) return region($("#gres"), D.catLoaded || (S.kind === "local") ? `<div class="empty"><b>O catálogo ainda está vazio</b>Peça ao host para carregar as músicas. Enquanto isso, você pode colar o link de um vídeo de karaokê.</div>${pasteForm()}` : `<div class="loading" style="min-height:30vh"><div class="spin"></div></div>`);
   const filtering = G.q || G.fg || G.fd || G.fl;
   if (filtering) {
