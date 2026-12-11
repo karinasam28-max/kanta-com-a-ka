@@ -192,7 +192,7 @@ const REACTS = ["🔥","👏","😂","🎤"];
 const STICKERS = [{ k: "ka", nome: "Ka" }, { k: "papagaio", nome: "Lôro" }, { k: "calopsita", nome: "Mercedes" }, { k: "cachorro", nome: "Shaun" }, { k: "lulu", nome: "Lulu" }, { k: "bella", nome: "Bella" }, { k: "luiz", nome: "Luiz" }, { k: "mic", nome: "Micão", src: "stickers/mic.svg" }];
 // figurinhas extras (fotos) ficam no Firebase em festas/_global/stickers, fora do repositório público
 let EXTRA = [];
-const allStk = () => [...STICKERS, ...EXTRA];
+const allStk = () => [...STICKERS.map(s => EXTRA.find(x => x.k === s.k) ? { ...s, ...EXTRA.find(x => x.k === s.k), nome: s.nome } : s), ...EXTRA.filter(x => !STICKERS.some(s => s.k === x.k))];
 const stkSrc = k => EXTRA.find(x => x.k === k)?.src || STICKERS.find(x => x.k === k)?.src || "stickers/" + k + ".webp";
 const stkCls = k => EXTRA.some(x => x.k === k && x.foto !== false) ? ' class="foto"' : "";
 const turmaHTML = (cls = "turma") => `<div class="${cls}" aria-hidden="true">${allStk().map(s => `<img src="${stkSrc(s.k)}"${stkCls(s.k)} alt="" loading="lazy">`).join("")}</div>`;
