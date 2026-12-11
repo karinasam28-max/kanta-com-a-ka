@@ -189,7 +189,7 @@ const STICKERS = [{ k: "ka", nome: "Ka" }, { k: "papagaio", nome: "Lôro" }, { k
 let EXTRA = [];
 const allStk = () => [...STICKERS, ...EXTRA];
 const stkSrc = k => EXTRA.find(x => x.k === k)?.src || "stickers/" + k + ".webp";
-const stkCls = k => EXTRA.some(x => x.k === k) ? ' class="foto"' : "";
+const stkCls = k => EXTRA.some(x => x.k === k && x.foto !== false) ? ' class="foto"' : "";
 const turmaHTML = (cls = "turma") => `<div class="${cls}" aria-hidden="true">${allStk().map(s => `<img src="${stkSrc(s.k)}"${stkCls(s.k)} alt="" loading="lazy">`).join("")}</div>`;
 const PREP_MS = 5000, VOTE_MS = 15000, RESULT_MS = 9000;
 const voteMs = () => { const v = +ev().votoSeg; return v >= 1 && v <= 120 ? v * 1000 : VOTE_MS; };
