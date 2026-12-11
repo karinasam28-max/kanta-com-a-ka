@@ -815,7 +815,7 @@ function tvBody(st) {
   }
   if (st.fase === "final") {
     const top = ranking()[0], tp = top && part(top.pid);
-    return `<div class="prep"><div class="crown">👑</div><p class="mute" style="font-size:1.3em">Rei ou Rainha da noite</p>${top ? `${avatar(tp)}<h1 style="color:${colorOf(tp?.cor)}">${esc(tp?.nome || "")}</h1><div class="code">${top.media.toFixed(1)}</div>` : `<h1>Ninguém pontuou ainda</h1>`}</div>`;
+    return `<div class="prep"><div class="crown">👑</div><p class="mute" style="font-size:1.3em">Rei ou Rainha da noite</p>${top ? `${avatar(tp)}<h1 style="color:${colorOf(tp?.cor)}">${esc(tp?.nome || "")}</h1><div class="code">${top.media.toFixed(1)}</div>` : `<h1>Ninguém pontuou ainda</h1>`}${S.owner ? `<button class="btn sect" data-act="hfinal" data-k="idle">Voltar para a festa</button>` : ""}</div>`;
   }
   const url = inviteURL();
   return `<div class="tvidle"><div><div class="brand" style="font-size:1.2em">${LOGO}<span>Kanta com a Ka</span></div><h1 style="margin-top:2vh">${esc(e.nome)}</h1><p class="mute" style="font-size:1.2em">${esc(fmtDate(e.data))}</p>
@@ -926,6 +926,7 @@ function tick() {
   else if (["prep","playing"].includes(st.fase) && !st.paused && st.perf && t - st.t > ((st.perf.song.duracao || 240) + 600) * 1000) skipPerf(); // palco abandonado (TV fechada no meio da música)
   else if (st.fase === "playing" && !st.paused && !(TV.ytState === "ok" && st.perf.song.youtubeId) && TV.ytState !== "loading" && t - st.t > ((st.perf.song.duracao || 240) + 5) * 1000) toVoting();
   else if (st.fase === "voting" && t >= st.endsAt) closeVote();
+  else if (st.fase === "final" && (!ranking().length || D.queue.length || t - st.t > 180000)) setStage({ fase: "idle", t }); // coroação dura 3 min e não segura a fila
   else if (st.fase === "result" && t - st.t >= RESULT_MS) setStage({ fase: "idle", t });
 }
 setInterval(tick, 250);
