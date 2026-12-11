@@ -387,6 +387,7 @@ function hostLoginHTML(where) {
 function startWatches(watchdog) {
   const done = k => { loaded.add(k); if (loaded.size >= 4 && !S.ready) { S.ready = true; clearTimeout(watchdog); } render(); };
   if (S.fs) S.fs.collection("festas/_global/stickers").onSnapshot(q => { EXTRA = q.docs.map(d => ({ k: d.id, ...d.data() })).filter(x => x.src).sort((a, b) => (a.t || 0) - (b.t || 0)); $("#gres") && ($("#gres")._last = ""); render(); }, e => console.warn(e));
+  if (S.fs) S.fs.doc("festas/_global/ytgenres/map").onSnapshot(d => { YG = d.data() || {}; $("#gres") && ($("#gres")._last = ""); render(); }, e => console.warn(e));
   store.watchDoc("event/main", (v) => { if (v !== undefined) D.event = v; done("event"); });
   store.watchDoc("stage/main", (v) => { if (v !== undefined) D.stage = v; done("stage"); });
   store.watchDoc("catalog/main", (v, cache) => { if (v !== undefined) { D.catalog = v; if (!cache) D.catLoaded = true; } done("catalog"); });
@@ -497,20 +498,20 @@ function guestMusicas() {
     main.innerHTML = `<div class="sect"><label for="gq" class="sr" style="margin-top:0">Buscar música ou artista</label><input id="gq" type="search" placeholder="Buscar por título ou artista" value="${esc(G.q)}">
       <div class="filters" id="gfil"></div></div><div id="gres"></div>`;
   }
-  const c = cat(), gen = [...new Set(c.songs.map(s => s.genero).filter(Boolean))].sort(), dec = [...new Set(c.songs.map(s => s.decada).filter(Boolean))].sort();
+  const c = cat(), gen = [...new Set([...c.songs.map(s => s.genero), ...Object.values(YG)].filter(Boolean))].sort(), dec = [...new Set(c.songs.map(s => s.decada).filter(Boolean))].sort();
   region($("#gfil"), `<select data-f="fg" aria-label="Gênero"><option value="">Gênero</option>${gen.map(g => `<option ${G.fg===g?"selected":""}>${esc(g)}</option>`).join("")}</select>
     <select data-f="fd" aria-label="Década"><option value="">Década</option>${dec.map(g => `<option ${G.fd===g?"selected":""}>${esc(g)}</option>`).join("")}</select>
     <select data-f="fl" aria-label="Dificuldade"><option value="">Dificuldade</option>${[1,2,3].map(n => `<option value="${n}" ${G.fl==n?"selected":""}>${"★".repeat(n)}</option>`).join("")}</select>`);
   const fs = favs.get();
   if (S.fs && !YX.rows && !YX.loading) loadIndex().then(() => { $("#gres") && ($("#gres")._last = ""); render(); });
-  if (!c.songs.length && !G.q && (YX.rows?.length || YX.loading)) return region($("#gres"), `<div class="empty">${turmaHTML()}<b>Qual música você quer cantar?</b>${YX.rows?.length ? `Digite o nome da música ou do artista no campo acima. São ${YX.rows.length.toLocaleString("pt-BR")} vídeos de karaokê para escolher.` : `Carregando os vídeos de karaokê… (só demora assim na primeira vez)`}</div>`);
-  if (!c.songs.length && !G.q) return region($("#gres"), D.catLoaded || (S.kind === "local") ? `<div class="empty"><b>O catálogo ainda está vazio</b>Peça ao host para carregar as músicas. Enquanto isso, você pode colar o link de um vídeo de karaokê.</div>${pasteForm()}` : `<div class="loading" style="min-height:30vh"><div class="spin"></div></div>`);
+  if (!c.songs.length && !G.q && !G.fg && (YX.rows?.length || YX.loading)) return region($("#gres"), `<div class="empty">${turmaHTML()}<b>Qual música você quer cantar?</b>${YX.rows?.length ? `Digite o nome da música ou do artista no campo acima. São ${YX.rows.length.toLocaleString("pt-BR")} vídeos de karaokê para escolher.` : `Carregando os vídeos de karaokê… (só demora assim na primeira vez)`}</div>`);
+  if (!c.songs.length && !G.q && !G.fg) return region($("#gres"), D.catLoaded || (S.kind === "local") ? `<div class="empty"><b>O catálogo ainda está vazio</b>Peça ao host para carregar as músicas. Enquanto isso, você pode colar o link de um vídeo de karaokê.</div>${pasteForm()}` : `<div class="loading" style="min-height:30vh"><div class="spin"></div></div>`);
   const filtering = G.q || G.fg || G.fd || G.fl;
   if (filtering) {
     const q = G.q.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
     const norm = s => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
     const res = c.songs.filter(s => (!q || norm(s.titulo + " " + s.artista).includes(q)) && (!G.fg || s.genero === G.fg) && (!G.fd || s.decada === G.fd) && (!G.fl || s.dificuldade == G.fl));
-    return region($("#gres"), `<div class="sect"><p class="mute small">${res.length} ${res.length === 1 ? "música" : "músicas"}</p><div class="list">${res.map(s => songRow(s, fs)).join("")}</div>
+    return region($("#gres"), `<div class="sect">${c.songs.length ? `<p class="mute small">${res.length} ${res.length === 1 ? "música" : "músicas"}</p>` : ""}<div class="list">${res.map(s => songRow(s, fs)).join("")}</div>
       ${res.length || YX.rows?.length ? "" : `<div class="empty"><b>Não achei no catálogo</b>Que tal procurar no YouTube?</div>`}
       ${ytSection()}
       <div class="card sect"><h3>${YX.rows?.length ? "Não achou? Cole o link" : "Buscar no YouTube"}</h3><p class="small mute">Procure "${esc(G.q || "a música")} karaokê" no YouTube e cole o link aqui.</p>
@@ -529,9 +530,11 @@ function pasteForm() {
   return `<form data-form="paste" class="list" style="margin-top:8px"><input name="url" placeholder="Cole o link do vídeo de karaokê" aria-label="Link do vídeo do YouTube"><input name="titulo" placeholder="Nome da música" aria-label="Nome da música"><button class="btn pri" type="submit">Entrar na fila com este vídeo</button></form>`;
 }
 function guestFavs() {
-  const f = favs.get(), list = f.map(song).filter(Boolean);
+  const f = favs.get(), list = f.map(song).filter(Boolean), fm = favMeta.get(), yts = f.filter(x => x.startsWith("yt:") && fm[x.slice(3)]).map(x => [x.slice(3), fm[x.slice(3)].t, fm[x.slice(3)].c]);
   return `<h2 class="sect">Minhas favoritas</h2><p class="mute small">Sua playlist pessoal fica guardada neste celular.</p>
-  ${list.length ? `<div class="list sect">${list.map(s => songRow(s, f)).join("")}</div>` : `<div class="empty"><b>Nada por aqui ainda</b>Toque no ♡ de uma música para guardar aqui.</div>`}`;
+  ${yts.length ? `<div class="list sect">${yts.map(([id, t, c]) => ytRow(id, t, c, f)).join("")}</div>` : ""}
+  ${list.length || yts.length ? "" : `<div class="empty"><b>Nada por aqui ainda</b>Toque no ♡ de uma música para guardar aqui.</div>`}
+  ${!list.length ? "" : `<div class="list sect">${list.map(s => songRow(s, f)).join("")}</div>`}`;
 }
 function guestFila(me) {
   const q = queueSorted(), mine = q.find(i => i.pid === me.id), w = mine && waitFor(me.id);
@@ -554,6 +557,7 @@ function guestPalco(me) {
     } else html += `<div class="card sect"><h3>Votação aberta</h3><p class="mute">Os jurados estão votando em ${esc(part(p.pid)?.nome || "alguém")}.</p></div>`;
   }
   if (st.fase === "result" && st.result) html += `<div class="card sect"><h3>${esc(part(p?.pid)?.nome || "")}: ${st.result.nota == null ? "sem votos" : st.result.nota.toFixed(1)}</h3></div>`;
+  html += genreTagHTML();
   if (["playing","voting","prep"].includes(st.fase)) html += `<div class="sect"><h3 style="margin-bottom:8px">Reações na TV</h3><div class="reacts">${REACTS.map(r => `<button data-act="react" data-k="${r}" aria-label="Reagir ${r}">${r}</button>`).join("")}</div>
     <h3 style="margin:14px 0 8px">Mande a turma para a TV</h3><div class="stks">${allStk().map(s => `<button data-act="react" data-k="st:${s.k}" aria-label="Mandar ${esc(s.nome)} para a TV"><img src="${stkSrc(s.k)}"${stkCls(s.k)} alt="">${esc(s.nome)}</button>`).join("")}</div></div>`;
   if (!["prep","playing","voting","result"].includes(st.fase)) html += `<div class="empty"><b>Palco livre</b>${me.papel === "cantor" ? "Escolha uma música e entre na fila." : "Quando alguém cantar, a votação aparece aqui."}</div>`;
@@ -757,13 +761,41 @@ function hostIndice() {
     ${(m.erros || []).length ? `<details class="sect"><summary>${m.erros.length} canal(is) com erro</summary><p class="small mute">${m.erros.map(esc).join("<br>")}</p></details>` : ""}
     <div class="list sect small">${chs.map(([h, c]) => `<div class="row" style="justify-content:space-between"><span>${esc(c.title)} <span class="mute">${esc(h)}</span></span><b>${c.count.toLocaleString("pt-BR")}</b></div>`).join("")}</div>` : `<p class="mute">${YX.loading ? "Carregando…" : "Ainda não existe índice."}</p>`}</section></div>`;
 }
+// gêneros marcados pelo host enquanto a música toca: festas/_global/ytgenres/map = { videoId: "Sertanejo" }
+const GENRES = ["Sertanejo", "Pagode", "Samba", "Funk", "MPB", "Rock", "Pop", "Forró", "Axé", "Gospel", "Romântica", "Internacional", "Infantil", "Brega"];
+let YG = {};
+const favMeta = { get() { try { return JSON.parse(localStorage.getItem("kk:favyt")) || {}; } catch { return {}; } }, set(m) { try { localStorage.setItem("kk:favyt", JSON.stringify(m)); } catch {} } };
+function ytRow(id, t, canal, fset) {
+  const fid = "yt:" + id, on = fset.includes(fid), g = YG[id];
+  return `<div class="song" style="grid-template-columns:72px minmax(0,1fr) auto"><img src="https://i.ytimg.com/vi/${esc(id)}/mqdefault.jpg" alt="" loading="lazy" style="width:72px;height:40px;object-fit:cover;border-radius:8px"><div style="min-width:0"><div class="t1">${esc(cleanTitle(t, canal))}</div><div class="t2">${esc(canal)}${g ? ` · ${esc(g)}` : ""}</div></div>
+  <div class="row" style="gap:4px;flex-wrap:nowrap"><button class="fav" data-act="ytfav" data-id="${esc(id)}" data-k="${esc(t)}" data-c="${esc(canal)}" aria-pressed="${on}" aria-label="Favoritar">${on ? "♥" : "♡"}</button><button class="btn sm pri" data-act="ytjoin" data-id="${esc(id)}" data-k="${esc(t)}" data-c="${esc(canal)}">Cantar</button></div></div>`;
+}
+let rowById = null;
+function ytByGenre(g, q) {
+  if (!YX.rows?.length) return [];
+  if (q) return searchIndex(q, 2000).filter(r => YG[r[0]] === g).slice(0, 40);
+  if (!rowById || rowById.n !== YX.rows.length) { rowById = new Map(YX.rows.map(r => [r[0], r])); rowById.n = YX.rows.length; }
+  return Object.entries(YG).filter(([, v]) => v === g).map(([id]) => rowById.get(id)).filter(Boolean).slice(0, 80);
+}
+function genreTagHTML() {
+  const st = stage(), id = st.perf?.song?.youtubeId;
+  if (!S.owner || !S.fs || !id || !["prep", "playing", "voting"].includes(st.fase)) return "";
+  const cur = YG[id];
+  return `<div class="card sect"><h3>Qual o gênero desta música?</h3><p class="small mute">${esc(cleanTitle(st.perf.song.titulo, st.perf.song.artista))}. Marque para os convidados acharem pelo filtro de Gênero.</p>
+  <div class="filters sect" style="flex-wrap:wrap">${GENRES.map(g => `<button class="btn sm${cur === g ? " pri" : ""}" data-act="settag" data-id="${esc(id)}" data-k="${esc(g)}" aria-pressed="${cur === g}">${esc(g)}</button>`).join("")}</div></div>`;
+}
 function ytSection() {
+  if (S.fs && G.fg && !(G.q && normTxt(G.q).length >= 2)) {
+    if (!YX.rows) return "";
+    const r = ytByGenre(G.fg), fset = favs.get();
+    return r.length ? `<div class="card sect"><h3>Vídeos de karaokê · ${esc(G.fg)}</h3><div class="list sect">${r.map(([id, t, canal]) => ytRow(id, t, canal, fset)).join("")}</div></div>` : "";
+  }
   if (!S.fs || !G.q || normTxt(G.q).length < 2) return "";
   if (!YX.rows) { loadIndex().then(() => { $("#gres") && ($("#gres")._last = ""); render(); }); return `<div class="card sect"><h3>Vídeos de karaokê</h3><div class="spin"></div></div>`; }
   if (!YX.rows.length) return "";
-  const r = searchIndex(G.q);
-  return `<div class="card sect"><h3>Vídeos de karaokê</h3><p class="small mute">${r.length ? `${r.length}${r.length === 40 ? "+" : ""} vídeos dos canais de karaokê` : "Nenhum vídeo dos canais de karaokê com esse nome."}</p>
-    <div class="list sect">${r.map(([id, t, canal]) => `<div class="song"><img src="https://i.ytimg.com/vi/${esc(id)}/mqdefault.jpg" alt="" loading="lazy" style="width:72px;height:40px;object-fit:cover;border-radius:8px"><div style="min-width:0"><div class="t1">${esc(cleanTitle(t, canal))}</div><div class="t2">${esc(canal)}</div></div><button class="btn sm pri" data-act="ytjoin" data-id="${esc(id)}" data-k="${esc(t)}" data-c="${esc(canal)}">Cantar</button></div>`).join("")}</div></div>`;
+  const r = G.fg ? ytByGenre(G.fg, G.q) : searchIndex(G.q), fset = favs.get();
+  return `<div class="card sect"><h3>Vídeos de karaokê${G.fg ? " · " + esc(G.fg) : ""}</h3><p class="small mute">${r.length ? `${r.length}${r.length === 40 ? "+" : ""} vídeos dos canais de karaokê` : "Nenhum vídeo dos canais de karaokê com esse nome."}</p>
+    <div class="list sect">${r.map(([id, t, canal]) => ytRow(id, t, canal, fset)).join("")}</div></div>`;
 }
 
 /* ================= TV ================= */
@@ -982,6 +1014,7 @@ function hostPalco() {
     ${p && st.fase !== "idle" && st.fase !== "final" ? `<div class="row sect">${avatar(part(p.pid))}<div class="grow"><b>${esc(part(p.pid)?.nome || "")}</b><div class="mute">${esc(p.song.titulo)} — ${esc(p.song.artista)}</div></div></div>
     <div class="row sect">${["prep","playing"].includes(st.fase) ? `<button class="btn pri" data-act="ctl" data-k="play">▶ Tocar</button><button class="btn" data-act="ctl" data-k="pause">${st.paused ? "▶ Continuar" : "⏸ Pausar"}</button><button class="btn" data-act="ctl" data-k="skip">⏭ Pular música</button><button class="btn pri" data-act="ctl" data-k="end">■ Encerrar e votar</button>` : ""}
     ${st.fase === "voting" ? `<span class="pill">${D.votes.filter(v => v.perf === p.id).length} votos</span><button class="btn pri" data-act="ctl" data-k="closeVote">Encerrar votação</button>` : ""}${st.fase === "result" ? `<button class="btn pri" data-act="ctl" data-k="next">Próximo</button>` : ""}</div>` : `<p class="mute sect">${q.length ? "A TV chama o próximo automaticamente." : "Ninguém na fila."}</p>`}
+    ${genreTagHTML()}
     <p class="small mute sect">O palco anda pela tela da TV (#tv), aberta com a sua conta. Os botões daqui mandam comandos para ela.</p>
     <div class="row sect">${st.fase === "final" ? `<button class="btn" data-act="hfinal" data-k="idle">Voltar para a festa</button>` : `<button class="btn" data-act="hfinal" data-k="final">👑 Coroar Rei/Rainha da noite</button>`}</div></section>
     <section class="card"><h3>Fila (${q.length})</h3><div class="sect">${q.map((i, n) => { const x = part(i.pid); return `<div class="qi"><b style="text-align:center">${n + 1}</b>${avatar(x, "s")}<div><div class="t1">${esc(x?.nome || "")}</div><div class="t2">${esc(i.song.titulo)}${i.song.youtubeId ? "" : " · sem vídeo"}</div></div><div class="row" style="gap:4px"><button class="btn sm" data-act="qmove" data-id="${esc(i.id)}" data-k="-1" aria-label="Subir" ${n ? "" : "disabled"}>↑</button><button class="btn sm" data-act="qmove" data-id="${esc(i.id)}" data-k="1" aria-label="Descer" ${n < q.length - 1 ? "" : "disabled"}>↓</button><button class="btn sm danger" data-act="qdel" data-id="${esc(i.id)}" aria-label="Remover">✕</button></div></div>`; }).join("") || `<div class="empty">Fila vazia</div>`}</div></section>
@@ -1092,6 +1125,8 @@ document.addEventListener("click", async e => {
       try { const r = await ytSearch(G.q); box.innerHTML = r.map(v => `<div class="song" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="t1">${esc(v.titulo)}</div><div class="t2">${esc(v.canal)} · ${fmt(v.duracao)}</div></div><button class="btn sm" data-act="ytpick" data-id="${esc(v.youtubeId)}" data-k="${esc(v.titulo)}" data-d="${v.duracao}">Usar</button></div>`).join("") || "<p class='mute'>Nada encontrado.</p>"; }
       catch (err) { box.innerHTML = `<p class="warnbox">A busca não funcionou (${esc(err.message)}). Cole o link manualmente.</p>`; } break;
     }
+    case "ytfav": { const m = favMeta.get(); m[id] = { t: k, c: b.dataset.c || "" }; favMeta.set(m); favs.toggle("yt:" + id); $("#gres") && ($("#gres")._last = ""); $("#gmain") && ($("#gmain")._last = ""); render(); break; }
+    case "settag": { const cur = YG[id]; S.fs.doc("festas/_global/ytgenres/map").set({ [id]: cur === k ? firebase.firestore.FieldValue.delete() : k }, { merge: true }).then(() => toast(cur === k ? "Gênero removido" : `Marcada como ${k} ✓`)).catch(e => { console.warn(e); toast("Não deu para salvar o gênero."); }); break; }
     case "ytjoin": joinFromYT(id, k, b.dataset.c); break;
     case "ytpick": joinQueue({ id: "yt-" + id, titulo: k.slice(0, 80), artista: "YouTube", youtubeId: id, duracao: +b.dataset.d || 240 }); break;
     case "tvaudio": TV.audioOk = true; if (TV.muted) { try { TV.player?.unMute(); TV.player?.playVideo(); } catch {} TV.muted = false; } try { await document.documentElement.requestFullscreen?.(); } catch {} render(); break;
