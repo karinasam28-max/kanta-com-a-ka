@@ -767,7 +767,7 @@ function hostIndice() {
     <div class="list sect small">${chs.map(([h, c]) => `<div class="row" style="justify-content:space-between"><span>${esc(c.title)} <span class="mute">${esc(h)}</span></span><b>${c.count.toLocaleString("pt-BR")}</b></div>`).join("")}</div>` : `<p class="mute">${YX.loading ? "Carregando…" : "Ainda não existe índice."}</p>`}</section></div>`;
 }
 // gêneros marcados pelo host enquanto a música toca: festas/_global/ytgenres/map = { videoId: "Sertanejo" }
-const GENRES = ["Sertanejo", "Pagode", "Samba", "Funk", "MPB", "Rock", "Pop", "Forró", "Axé", "Gospel", "Romântica", "Internacional", "Infantil", "Brega"];
+const GENRES = ["Sertanejo", "Pagode", "Samba", "Funk", "MPB", "Rock", "Pop", "Forró", "Axé", "Gospel", "Romântica", "Internacional", "Infantil", "Brega", "Reggae"];
 let YG = {};
 const favMeta = { get() { try { return JSON.parse(localStorage.getItem("kk:favyt")) || {}; } catch { return {}; } }, set(m) { try { localStorage.setItem("kk:favyt", JSON.stringify(m)); } catch {} } };
 function ytRow(id, t, canal, fset) {
