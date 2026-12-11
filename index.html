@@ -191,7 +191,7 @@ const allStk = () => [...STICKERS, ...EXTRA];
 const stkSrc = k => EXTRA.find(x => x.k === k)?.src || "stickers/" + k + ".webp";
 const stkCls = k => EXTRA.some(x => x.k === k) ? ' class="foto"' : "";
 const turmaHTML = (cls = "turma") => `<div class="${cls}" aria-hidden="true">${allStk().map(s => `<img src="${stkSrc(s.k)}"${stkCls(s.k)} alt="" loading="lazy">`).join("")}</div>`;
-const PREP_MS = 5000, VOTE_MS = 3000, RESULT_MS = 9000;
+const PREP_MS = 5000, VOTE_MS = 15000, RESULT_MS = 9000;
 const voteMs = () => { const v = +ev().votoSeg; return v >= 1 && v <= 120 ? v * 1000 : VOTE_MS; };
 const $ = (s, r = document) => r.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -549,7 +549,7 @@ function guestPalco(me) {
   }
   if (st.fase === "voting" && p) {
     const myVote = D.votes.find(v => v.id === me.id && v.perf === p.id);
-    if (me.papel === "jurado" && !mine) {
+    if (!mine) {
       html += myVote ? `<div class="card sect"><h3>Voto enviado ✓</h3><p class="mute">Obrigado! O resultado aparece na TV.</p></div>` : voteForm(p);
     } else html += `<div class="card sect"><h3>Votação aberta</h3><p class="mute">Os jurados estão votando em ${esc(part(p.pid)?.nome || "alguém")}.</p></div>`;
   }
@@ -921,6 +921,11 @@ async function startNext() {
 }
 function toVoting() { const st = stage(); if (!st.perf) return; try { TV.player?.stopVideo(); } catch {} setStage({ fase: "voting", perf: st.perf, t: now(), endsAt: now() + voteMs() }); }
 function skipPerf() { const st = stage(); if (st.perf) store.set("history/" + st.perf.id, { pid: st.perf.pid, titulo: st.perf.song.titulo, artista: st.perf.song.artista, nota: null, n: 0, t: now(), pulada: true }).catch(() => {}); setStage({ fase: "idle", t: now() }); }
+function allVoted(st) { // fecha antes do tempo quando todo mundo (menos quem cantou) já votou
+  const el = D.parts.filter(p => p.id !== st.perf?.pid); if (!el.length) return false;
+  const ids = new Set(D.votes.filter(v => v.perf === st.perf?.id).map(v => v.id));
+  return el.every(p => ids.has(p.id));
+}
 async function closeVote() {
   const st = stage(); if (!st.perf || stageBusy) return; stageBusy = true;
   try {
@@ -945,7 +950,7 @@ function tick() {
   else if (st.fase === "prep" && t - st.t >= PREP_MS) setStage({ ...st, fase: "playing", t, paused: false });
   else if (["prep","playing"].includes(st.fase) && !st.paused && st.perf && t - st.t > ((st.perf.song.duracao || 240) + 600) * 1000) skipPerf(); // palco abandonado (TV fechada no meio da música)
   else if (st.fase === "playing" && !st.paused && !(TV.ytState === "ok" && st.perf.song.youtubeId) && TV.ytState !== "loading" && t - st.t > ((st.perf.song.duracao || 240) + 5) * 1000) toVoting();
-  else if (st.fase === "voting" && t >= st.endsAt) closeVote();
+  else if (st.fase === "voting" && (t >= st.endsAt || allVoted(st))) closeVote();
   else if (st.fase === "final" && (!ranking().length || D.queue.length || t - st.t > 180000)) setStage({ fase: "idle", t }); // coroação dura 3 min e não segura a fila
   else if (st.fase === "result" && t - st.t >= RESULT_MS) setStage({ fase: "idle", t });
 }
