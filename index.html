@@ -888,7 +888,7 @@ function mountPlayer(st) {
   const p = st.perf;
   if (TV.ytState !== "ok" || !p.song.youtubeId || TV.playerFor === p.id || !$("#yt")) return;
   TV.playerFor = p.id;
-  TV.player = new YT.Player("yt", { videoId: p.song.youtubeId, playerVars: { autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1, start: Math.max(0, Math.floor(((st.paused ? st.pausedAt : now()) - st.t) / 1000) - 2) },
+  TV.player = new YT.Player("yt", { videoId: p.song.youtubeId, playerVars: { autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1, fs: 0, start: Math.max(0, Math.floor(((st.paused ? st.pausedAt : now()) - st.t) / 1000) - 2) },
     events: {
       onReady: e => { try { if (TV.audioOk) e.target.unMute(); e.target.playVideo(); } catch {} setTimeout(forcePlay, 1500); },
       onStateChange: e => { if (e.data === 1 && TV.muted && TV.audioOk) { try { e.target.unMute(); TV.muted = false; render(); } catch {} } if (e.data === 0 && isDriver() && stage().perf?.id === p.id) toVoting(); },
@@ -900,11 +900,13 @@ function confetti() {
   const cols = ["#7C3AED","#EC4899","#F97316","#22C55E","#3B82F6","#FBBF24"];
   for (let i = 0; i < 120; i++) { const d = document.createElement("i"); d.className = "conf"; d.style.left = Math.random() * 100 + "vw"; d.style.background = cols[i % cols.length]; d.style.animationDuration = 2.5 + Math.random() * 2.5 + "s"; d.style.animationDelay = Math.random() * .8 + "s"; fx.appendChild(d); setTimeout(() => d.remove(), 6000); }
 }
+// não depende do relógio do celular: na primeira leitura só anota o que já existia; depois mostra tudo que mudar
 function onReacts() {
   if (mode() !== "tv") return;
+  const first = !TV.rInit; TV.rInit = true;
   for (const r of D.reacts) {
-    if (!r.t || r.t < TV.started || TV.seenR[r.id] >= r.t) continue;
-    TV.seenR[r.id] = r.t;
+    if (!r.t || TV.seenR[r.id] === r.t) continue;
+    const old = first && r.t < TV.started - 15000; TV.seenR[r.id] = r.t; if (old) continue;
     if (String(r.e || "").startsWith("g:")) { // convidado marcou o gênero da música atual: a TV (dona) grava
       const g = r.e.slice(2), vid = stage().perf?.song?.youtubeId;
       if (isDriver() && vid && GENRES.includes(g) && YG[vid] !== g) S.fs?.doc("festas/_global/ytgenres/map").set({ [vid]: g }, { merge: true }).catch(e => console.warn(e));
@@ -925,10 +927,10 @@ function onReacts() {
 }
 function onControls() {
   if (!isDriver()) return;
-  const st = stage();
+  const st = stage(), firstC = !TV.cInit; TV.cInit = true;
   for (const c of D.controls) {
-    if (!c.t || c.t < TV.started || TV.seenC[c.id] >= c.t) continue;
-    TV.seenC[c.id] = c.t;
+    if (!c.t || TV.seenC[c.id] === c.t) continue;
+    const old = firstC && c.t < TV.started - 15000; TV.seenC[c.id] = c.t; if (old) continue;
     const allowed = c.id === S.me || (st.perf && c.id === st.perf.pid && c.perf === st.perf.id);
     if (!allowed) continue;
     runCmd(c.cmd);
