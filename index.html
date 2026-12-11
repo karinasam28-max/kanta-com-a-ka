@@ -154,6 +154,7 @@ td.num{text-align:right;white-space:nowrap}
 .stks button{border-radius:16px;border:1px solid var(--line);background:var(--card2);cursor:pointer;padding:6px 4px 4px;font-size:12px;font-weight:600;color:var(--mute)}
 .stks button img{width:100%;aspect-ratio:1;object-fit:contain;display:block}
 .stks button:active{transform:scale(.9)}
+img.foto{border-radius:12px;border:3px solid #fff;object-fit:cover;background:#fff}.turma img.foto{transform-origin:bottom}.sticker img.foto{border-width:6px;border-radius:22px}
 @media (prefers-reduced-motion:reduce){.turma img{animation:none}.sticker{animation-duration:.01s;animation-iteration-count:1}}
 .conf{position:absolute;top:-20px;width:12px;height:20px;border-radius:3px;animation:fall linear forwards;z-index:29}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
@@ -184,8 +185,12 @@ const GRADS = [["#7C3AED","#EC4899"],["#F97316","#EC4899"],["#22C55E","#0EA5E9"]
 const REACTS = ["🔥","👏","😂","🎤"];
 // figurinhas da turma da Ka: aparecem grandes na TV quando alguém manda durante a música
 const STICKERS = [{ k: "ka", nome: "Ka" }, { k: "papagaio", nome: "Lôro" }, { k: "calopsita", nome: "Mercedes" }, { k: "cachorro", nome: "Shaun" }, { k: "lulu", nome: "Lulu" }, { k: "bella", nome: "Bella" }, { k: "luiz", nome: "Luiz" }];
-const stkSrc = k => "stickers/" + k + ".webp";
-const turmaHTML = (cls = "turma") => `<div class="${cls}" aria-hidden="true">${STICKERS.map(s => `<img src="${stkSrc(s.k)}" alt="" loading="lazy">`).join("")}</div>`;
+// figurinhas extras (fotos) ficam no Firebase em festas/_global/stickers, fora do repositório público
+let EXTRA = [];
+const allStk = () => [...STICKERS, ...EXTRA];
+const stkSrc = k => EXTRA.find(x => x.k === k)?.src || "stickers/" + k + ".webp";
+const stkCls = k => EXTRA.some(x => x.k === k) ? ' class="foto"' : "";
+const turmaHTML = (cls = "turma") => `<div class="${cls}" aria-hidden="true">${allStk().map(s => `<img src="${stkSrc(s.k)}"${stkCls(s.k)} alt="" loading="lazy">`).join("")}</div>`;
 const PREP_MS = 5000, VOTE_MS = 3000, RESULT_MS = 9000;
 const voteMs = () => { const v = +ev().votoSeg; return v >= 1 && v <= 120 ? v * 1000 : VOTE_MS; };
 const $ = (s, r = document) => r.querySelector(s);
@@ -381,6 +386,7 @@ function hostLoginHTML(where) {
 }
 function startWatches(watchdog) {
   const done = k => { loaded.add(k); if (loaded.size >= 4 && !S.ready) { S.ready = true; clearTimeout(watchdog); } render(); };
+  if (S.fs) S.fs.collection("festas/_global/stickers").onSnapshot(q => { EXTRA = q.docs.map(d => ({ k: d.id, ...d.data() })).filter(x => x.src).sort((a, b) => (a.t || 0) - (b.t || 0)); $("#gres") && ($("#gres")._last = ""); render(); }, e => console.warn(e));
   store.watchDoc("event/main", (v) => { if (v !== undefined) D.event = v; done("event"); });
   store.watchDoc("stage/main", (v) => { if (v !== undefined) D.stage = v; done("stage"); });
   store.watchDoc("catalog/main", (v, cache) => { if (v !== undefined) { D.catalog = v; if (!cache) D.catLoaded = true; } done("catalog"); });
@@ -549,7 +555,7 @@ function guestPalco(me) {
   }
   if (st.fase === "result" && st.result) html += `<div class="card sect"><h3>${esc(part(p?.pid)?.nome || "")}: ${st.result.nota == null ? "sem votos" : st.result.nota.toFixed(1)}</h3></div>`;
   if (["playing","voting","prep"].includes(st.fase)) html += `<div class="sect"><h3 style="margin-bottom:8px">Reações na TV</h3><div class="reacts">${REACTS.map(r => `<button data-act="react" data-k="${r}" aria-label="Reagir ${r}">${r}</button>`).join("")}</div>
-    <h3 style="margin:14px 0 8px">Mande a turma para a TV</h3><div class="stks">${STICKERS.map(s => `<button data-act="react" data-k="st:${s.k}" aria-label="Mandar ${esc(s.nome)} para a TV"><img src="${stkSrc(s.k)}" alt="">${esc(s.nome)}</button>`).join("")}</div></div>`;
+    <h3 style="margin:14px 0 8px">Mande a turma para a TV</h3><div class="stks">${allStk().map(s => `<button data-act="react" data-k="st:${s.k}" aria-label="Mandar ${esc(s.nome)} para a TV"><img src="${stkSrc(s.k)}"${stkCls(s.k)} alt="">${esc(s.nome)}</button>`).join("")}</div></div>`;
   if (!["prep","playing","voting","result"].includes(st.fase)) html += `<div class="empty"><b>Palco livre</b>${me.papel === "cantor" ? "Escolha uma música e entre na fila." : "Quando alguém cantar, a votação aparece aqui."}</div>`;
   const rk = ranking();
   html += `<section class="sect"><h3 style="margin-bottom:8px">Ranking da festa</h3>${rankHTML(rk)}</section>
@@ -862,12 +868,12 @@ function onReacts() {
     if (!r.t || r.t < TV.started || TV.seenR[r.id] >= r.t) continue;
     TV.seenR[r.id] = r.t;
     const fx = $("#tvfx"); if (!fx) continue;
-    const stk = String(r.e || "").startsWith("st:") && STICKERS.find(s => "st:" + s.k === r.e);
+    const stk = String(r.e || "").startsWith("st:") && allStk().find(s => "st:" + s.k === r.e);
     if (stk) {
       if (fx.querySelectorAll(".sticker").length >= 3) continue;
       const who = part(r.id)?.nome || "";
       const d = document.createElement("div"); d.className = "sticker"; d.style.left = 4 + Math.random() * 68 + "vw";
-      d.innerHTML = `<img src="${stkSrc(stk.k)}" alt="${esc(stk.nome)}">${who ? `<b>${esc(who)}</b>` : ""}`;
+      d.innerHTML = `<img src="${stkSrc(stk.k)}"${stkCls(stk.k)} alt="${esc(stk.nome)}">${who ? `<b>${esc(who)}</b>` : ""}`;
       fx.appendChild(d); setTimeout(() => d.remove(), 4400); continue;
     }
     if (!REACTS.includes(r.e)) continue;
@@ -991,6 +997,11 @@ function hostEvento() {
     <p class="small mute">Guardada só no armazenamento do evento. ${S.inArtifact ? "Dentro do Claude a busca pela API não roda; cole os links dos vídeos." : "Com a chave, a busca no YouTube aparece para os convidados."}</p>
     <label for="ecan">Canais de karaokê preferidos (um por linha)</label><textarea id="ecan" name="canais" rows="5">${esc((e.canais || []).join("\n"))}</textarea>
     <button class="btn pri sect" type="submit">Salvar</button></form>
+    ${S.fs ? `<form class="card" data-form="stk"><h3>Figurinhas extras (fotos)</h3><p class="small mute">Ficam guardadas só no banco da festa, não no site público. Entram na turma e podem ser mandadas para a TV.</p>
+    <div class="list sect">${EXTRA.map(x => `<div class="row"><img src="${x.src}" class="foto" alt="" style="width:48px;height:48px"><b class="grow">${esc(x.nome)}</b><button type="button" class="btn sm danger" data-act="stkdel" data-id="${esc(x.k)}">Remover</button></div>`).join("") || `<p class="mute">Nenhuma ainda.</p>`}</div>
+    <label for="stknome">Nome</label><input id="stknome" name="nome" maxlength="20" placeholder="Ex.: Vó Dita">
+    <label for="stkfile">Foto</label><input id="stkfile" name="foto" type="file" accept="image/*">
+    <button class="btn pri sect" type="submit">Adicionar figurinha</button></form>` : ""}
     <section class="card"><h3>Catálogo</h3><p class="mute">${cat().songs.length} músicas, ${cat().playlists.length} playlists, ${cat().artists.length} cantores.</p>
     <button class="btn sect" data-act="seed">${cat().songs.length ? "Recarregar catálogo de exemplo (substitui o atual)" : "Carregar catálogo de exemplo"}</button>
     <p class="small mute sect">Exemplo com 35 músicas, 6 playlists e 10 cantores, sem vídeos: cole o link do vídeo de karaokê de cada uma na aba Músicas.</p></section></div>`;
@@ -1081,6 +1092,7 @@ document.addEventListener("click", async e => {
     case "tvaudio": TV.audioOk = true; if (TV.muted) { try { TV.player?.unMute(); TV.player?.playVideo(); } catch {} TV.muted = false; } try { await document.documentElement.requestFullscreen?.(); } catch {} render(); break;
     // host
     case "htab": H.tab = k; render(); break;
+    case "stkdel": if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Remover?"; break; } S.fs.doc("festas/_global/stickers/" + id).delete().then(() => toast("Figurinha removida")).catch(() => toast("Não deu para remover.")); break;
     case "clearaviso": setEvent({ aviso: "" }); break;
     case "hfinal": setStage({ fase: k, t: now() }); break;
     case "qmove": { const q = queueSorted(), i = q.findIndex(x => x.id === id), j = i + +k; if (j < 0 || j >= q.length) break; const A = q[i], B = q[j]; let oa = A.ord, ob = B.ord; if (oa === ob) ob += +k; await store.set("queue/" + A.id, { ...A, ord: ob }).catch(() => {}); await store.set("queue/" + B.id, { ...B, ord: oa }).catch(() => {}); break; }
@@ -1156,6 +1168,22 @@ document.addEventListener("submit", async e => {
     await setEvent({ nome: String(fd.get("nome")).trim() || "Minha festa", data: fd.get("data"), codigo, link, votoSeg }); toast("Evento salvo");
   }
   if (kind === "index") { const hs = String(fd.get("handles") || "").split(/[\s,]+/).map(s => s.trim()).filter(Boolean); if (!hs.length) return toast("Coloque pelo menos um canal."); buildIndex([...new Set(hs)]); render(); return; }
+  if (kind === "stk") {
+    const nome = String(fd.get("nome") || "").trim().slice(0, 20), file = fd.get("foto");
+    if (!nome || !file || !file.size) return toast("Coloque o nome e escolha a foto.");
+    try {
+      const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); });
+      const sc = Math.min(1, 400 / Math.max(img.width, img.height)), cv = document.createElement("canvas");
+      cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
+      const cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
+      let src = cv.toDataURL("image/webp", .82); if (!src.startsWith("data:image/webp")) src = cv.toDataURL("image/jpeg", .82);
+      if (src.length > 700000) return toast("Foto grande demais.");
+      const id = "x_" + normTxt(nome).replace(/ /g, "_").slice(0, 30) + "_" + uid().slice(0, 4);
+      await S.fs.doc("festas/_global/stickers/" + id).set({ nome, src, t: now() });
+      f.reset(); toast(`${nome} entrou na turma ✓`);
+    } catch (e) { console.warn(e); toast("Não consegui salvar a figurinha."); }
+    return;
+  }
   if (kind === "api") { await setEvent({ apiKey: String(fd.get("apiKey") || "").trim(), canais: String(fd.get("canais") || "").split("\n").map(s => s.trim()).filter(Boolean) }); toast("Configuração salva"); }
   if (kind === "addsong") {
     const yid = ytId(fd.get("url"));
