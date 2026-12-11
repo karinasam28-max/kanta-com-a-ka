@@ -156,7 +156,7 @@ td.num{text-align:right;white-space:nowrap}
 .stks button img{width:100%;aspect-ratio:1;object-fit:contain;display:block}
 .stks button:active{transform:scale(.9)}
 img.foto{border-radius:12px;border:3px solid #fff;object-fit:cover;background:#fff}.turma img.foto{transform-origin:bottom}.sticker img.foto{border-width:6px;border-radius:22px}
-@media (prefers-reduced-motion:reduce){.turma img{animation:none}.sticker{animation-duration:.01s;animation-iteration-count:1}}
+@media (prefers-reduced-motion:reduce){.turma img{animation:none}}
 .conf{position:absolute;top:-20px;width:12px;height:20px;border-radius:3px;animation:fall linear forwards;z-index:29}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
 .tvhint{position:absolute;top:2vh;right:2vw;font-size:14px;z-index:40}
@@ -166,6 +166,8 @@ img.foto{border-radius:12px;border:3px solid #fff;object-fit:cover;background:#f
 .crown{font-size:clamp(60px,8vw,140px)}
 @media (max-width:900px){.tvidle{grid-template-columns:1fr}.strip .nx{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* a dancinha das figurinhas foi pedida pela dona da festa: continua mesmo com "reduzir animações" ligado no computador da TV */
+@media (prefers-reduced-motion:reduce){.tv .sticker{animation:stk 5.2s cubic-bezier(.2,.9,.3,1.2) forwards!important}.tv .sticker img{animation:danca .5s ease-in-out .7s infinite alternate!important}}
 </style>
 </head>
 <body>
