@@ -822,7 +822,7 @@ function renderTV() {
   const key = f + ":" + (st.perf?.id || "") + ":" + (f === "playing" ? TV.ytState : "");
   if (built !== "tv") { built = "tv"; app.innerHTML = `<div class="tv"><div class="spot"></div><div id="tvc" class="tvc"></div><div id="tvfx"></div><div class="tvhint" id="tvh"></div></div>`; }
   const tvh = $("#tvh");
-  tvh.innerHTML = !S.owner ? `<span class="pill">Modo espectador: só quem criou a festa controla o palco</span>` : TV.muted ? `<button class="btn pri big" data-act="tvaudio" style="width:auto;font-size:1.3em">🔊 Clique aqui para ligar o som</button>` : !TV.audioOk ? `<button class="btn sm pri" data-act="tvaudio">Ativar som e tela cheia</button>` : "";
+  tvh.innerHTML = !S.owner ? `<span class="pill">Modo espectador: só quem criou a festa controla o palco</span>` : TV.muted ? `<button class="btn pri big" data-act="tvaudio" style="width:auto;font-size:1.3em">🔊 Clique aqui para ligar o som</button>` : !TV.audioOk ? `<button class="btn sm pri" data-act="tvaudio">Ativar som e tela cheia</button>` : !document.fullscreenElement ? `<button class="btn sm pri" data-act="tvaudio">⛶ Tela cheia</button>` : "";
   const c = $("#tvc");
   if (c.dataset.k !== key || f === "idle" || f === "final" || f === "voting") {
     if (!(f === "playing" && c.dataset.k === key)) { c.dataset.k = key; c.innerHTML = tvBody(st); }
@@ -883,7 +883,11 @@ function forcePlay() {
     setTimeout(() => { try { const ps = pl.getPlayerState(); if (ps !== 1 && ps !== 3 && stage().fase === "playing" && !stage().paused) { pl.mute(); pl.playVideo(); TV.muted = true; render(); } } catch {} }, 1200);
   } catch {}
 }
-addEventListener("pointerdown", () => { if (mode() !== "tv") return; TV.audioOk = true; if (TV.muted && TV.player) { try { TV.player.unMute(); TV.player.playVideo(); } catch {} TV.muted = false; render(); } }, true);
+// TV sempre em tela cheia do app (a do YouTube esconde as figurinhas): qualquer clique ou tecla na TV volta para a tela cheia
+const tvFull = () => { if (mode() === "tv" && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); };
+addEventListener("keydown", e => { if (mode() === "tv" && !e.ctrlKey && !e.metaKey && e.key !== "Escape" && e.key !== "F5") tvFull(); }, true);
+addEventListener("fullscreenchange", () => { if (mode() === "tv") render(); });
+addEventListener("pointerdown", () => { if (mode() !== "tv") return; tvFull(); TV.audioOk = true; if (TV.muted && TV.player) { try { TV.player.unMute(); TV.player.playVideo(); } catch {} TV.muted = false; render(); } }, true);
 function mountPlayer(st) {
   const p = st.perf;
   if (TV.ytState !== "ok" || !p.song.youtubeId || TV.playerFor === p.id || !$("#yt")) return;
