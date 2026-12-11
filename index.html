@@ -779,9 +779,9 @@ function ytByGenre(g, q) {
 }
 function genreTagHTML() {
   const st = stage(), id = st.perf?.song?.youtubeId;
-  if (!S.owner || !S.fs || !id || !["prep", "playing", "voting"].includes(st.fase)) return "";
+  if (!S.fs || !id || !["prep", "playing", "voting"].includes(st.fase)) return "";
   const cur = YG[id];
-  return `<div class="card sect"><h3>Qual o gênero desta música?</h3><p class="small mute">${esc(cleanTitle(st.perf.song.titulo, st.perf.song.artista))}. Marque para os convidados acharem pelo filtro de Gênero.</p>
+  return `<div class="card sect"><h3>Qual o gênero desta música?</h3><p class="small mute">${esc(cleanTitle(st.perf.song.titulo, st.perf.song.artista))}. ${cur ? `Marcada como <b>${esc(cur)}</b>. ` : ""}Toque no gênero para todo mundo achar pelo filtro de Gênero.</p>
   <div class="filters sect" style="flex-wrap:wrap">${GENRES.map(g => `<button class="btn sm${cur === g ? " pri" : ""}" data-act="settag" data-id="${esc(id)}" data-k="${esc(g)}" aria-pressed="${cur === g}">${esc(g)}</button>`).join("")}</div></div>`;
 }
 function ytSection() {
@@ -824,6 +824,7 @@ function renderTV() {
     if (f === "idle") drawQR();
     if (f === "playing") mountPlayer(st);
   }
+  const tg = $("#tvgen"); if (tg) { const g = YG[st.perf?.song?.youtubeId]; tg.textContent = g ? " · " + g : ""; }
   if (f !== "playing" && TV.player) { try { TV.player.destroy(); } catch {} TV.player = null; TV.playerFor = ""; }
   if (f === "result" && st.result?.nota >= 9 && TV.confettiFor !== st.perf.id) { TV.confettiFor = st.perf.id; confetti(); }
 }
@@ -832,7 +833,7 @@ function tvBody(st) {
   const next3 = queueSorted().slice(0, 3);
   if (st.fase === "prep") return `<div class="prep">${avatar(singer)}<h1 style="color:${colorOf(singer?.cor)}">${esc(singer?.nome || "Alguém")}</h1><p style="font-size:1.4em">${esc(p.song.titulo)} <span class="mute">— ${esc(p.song.artista)}</span></p><p class="mute">Prepare-se!</p><div class="cd" data-cd="prep">5</div></div>`;
   if (st.fase === "playing") {
-    const strip = `<div class="strip">${avatar(singer)}<div><div style="font-family:'Baloo 2';font-weight:800;font-size:1.5em;line-height:1">${esc(singer?.nome || "")}</div><div>${esc(p.song.titulo)} — ${esc(p.song.artista)}</div></div><div class="nx"><span>Próximos</span>${next3.map(q => { const x = part(q.pid); return `<div>${avatar(x, "s")}<span>${esc(x?.nome || "")}</span></div>`; }).join("") || "<div>Fila vazia</div>"}</div></div>`;
+    const strip = `<div class="strip">${avatar(singer)}<div><div style="font-family:'Baloo 2';font-weight:800;font-size:1.5em;line-height:1">${esc(singer?.nome || "")}</div><div>${esc(p.song.titulo)} — ${esc(p.song.artista)}<b id="tvgen">${YG[p.song.youtubeId] ? " · " + esc(YG[p.song.youtubeId]) : ""}</b></div></div><div class="nx"><span>Próximos</span>${next3.map(q => { const x = part(q.pid); return `<div>${avatar(x, "s")}<span>${esc(x?.nome || "")}</span></div>`; }).join("") || "<div>Fila vazia</div>"}</div></div>`;
     const ctl = S.owner ? `<div class="tvctl"><button class="btn sm" data-act="ctl" data-k="play">▶ Tocar</button><button class="btn sm" data-act="ctl" data-k="skip">⏭ Pular música</button><button class="btn sm" data-act="ctl" data-k="end">■ Encerrar e votar</button></div>` : "";
     if (TV.ytState === "ok" && p.song.youtubeId) return `<div id="ytwrap"><div id="yt"></div></div>${strip}${ctl}`;
     const link = p.song.youtubeId ? `https://www.youtube.com/watch?v=${encodeURIComponent(p.song.youtubeId)}` : "";
@@ -899,6 +900,11 @@ function onReacts() {
   for (const r of D.reacts) {
     if (!r.t || r.t < TV.started || TV.seenR[r.id] >= r.t) continue;
     TV.seenR[r.id] = r.t;
+    if (String(r.e || "").startsWith("g:")) { // convidado marcou o gênero da música atual: a TV (dona) grava
+      const g = r.e.slice(2), vid = stage().perf?.song?.youtubeId;
+      if (isDriver() && vid && GENRES.includes(g) && YG[vid] !== g) S.fs?.doc("festas/_global/ytgenres/map").set({ [vid]: g }, { merge: true }).catch(e => console.warn(e));
+      continue;
+    }
     const fx = $("#tvfx"); if (!fx) continue;
     const stk = String(r.e || "").startsWith("st:") && allStk().find(s => "st:" + s.k === r.e);
     if (stk) {
@@ -1126,7 +1132,8 @@ document.addEventListener("click", async e => {
       catch (err) { box.innerHTML = `<p class="warnbox">A busca não funcionou (${esc(err.message)}). Cole o link manualmente.</p>`; } break;
     }
     case "ytfav": { const m = favMeta.get(); m[id] = { t: k, c: b.dataset.c || "" }; favMeta.set(m); favs.toggle("yt:" + id); $("#gres") && ($("#gres")._last = ""); $("#gmain") && ($("#gmain")._last = ""); render(); break; }
-    case "settag": { const cur = YG[id]; S.fs.doc("festas/_global/ytgenres/map").set({ [id]: cur === k ? firebase.firestore.FieldValue.delete() : k }, { merge: true }).then(() => toast(cur === k ? "Gênero removido" : `Marcada como ${k} ✓`)).catch(e => { console.warn(e); toast("Não deu para salvar o gênero."); }); break; }
+    case "settag": { const cur = YG[id];
+      if (!S.owner) { store.set("reactions/" + S.me, { e: "g:" + k, t: now() }).then(() => toast(`Gênero ${k} enviado ✓`)).catch(() => {}); break; } S.fs.doc("festas/_global/ytgenres/map").set({ [id]: cur === k ? firebase.firestore.FieldValue.delete() : k }, { merge: true }).then(() => toast(cur === k ? "Gênero removido" : `Marcada como ${k} ✓`)).catch(e => { console.warn(e); toast("Não deu para salvar o gênero."); }); break; }
     case "ytjoin": joinFromYT(id, k, b.dataset.c); break;
     case "ytpick": joinQueue({ id: "yt-" + id, titulo: k.slice(0, 80), artista: "YouTube", youtubeId: id, duracao: +b.dataset.d || 240 }); break;
     case "tvaudio": TV.audioOk = true; if (TV.muted) { try { TV.player?.unMute(); TV.player?.playVideo(); } catch {} TV.muted = false; } try { await document.documentElement.requestFullscreen?.(); } catch {} render(); break;
